@@ -3,10 +3,27 @@
 const db = require('../config/db');
 const pool = db.pool || db; // config/db.js của TV1 có thể export { pool } hoặc chính pool
 
-// Schema dùng TIMESTAMP (không múi giờ): mọi giờ trong DB là GIỜ VIỆT NAM dạng "naive".
-// Vì vậy so sánh với "bây giờ" phải dùng NOW() đã đổi sang giờ VN, không dùng NOW() trần.
-const TZ = 'Asia/Ho_Chi_Minh';
-const NOW_VN = `(NOW() AT TIME ZONE '${TZ}')`;
+// Schema dùng TIMESTAMP (không múi giờ). Dữ liệu seed Kaggle ghi giờ bằng NOW() + INTERVAL,
+// tức là giờ theo múi giờ của phiên PostgreSQL. LOCALTIMESTAMP cũng là giờ theo múi giờ đó,
+// nên so sánh luôn cùng hệ quy chiếu với dữ liệu, bất kể DB đặt múi giờ nào.
+// YÊU CẦU: đặt múi giờ PostgreSQL = Asia/Ho_Chi_Minh để giờ hiển thị trùng giờ thật tại Việt Nam
+// (docker-compose: PGTZ/TZ = Asia/Ho_Chi_Minh, hoặc ALTER DATABASE ... SET timezone TO 'Asia/Ho_Chi_Minh').
+const NOW_VN = 'LOCALTIMESTAMP';
+
+// Tìm kiếm không phân biệt dấu ("Ha" khớp "Hà Nội", "Da Lat" khớp "Đà Lạt") bằng extension unaccent.
+// Tự thử bật extension; nếu máy chủ DB không có thì quay về ILIKE thường, không làm hỏng chức năng.
+let unaccentReady = null;
+async function ensureUnaccent() {
+  if (unaccentReady !== null) return unaccentReady;
+  const works = async () => {
+    try { await pool.query("SELECT unaccent('Hà')"); return true; } catch (e) { return false; }
+  };
+  if (await works()) return (unaccentReady = true);
+  try { await pool.query('CREATE EXTENSION IF NOT EXISTS unaccent'); } catch (e) { /* không đủ quyền hoặc thiếu contrib */ }
+  return (unaccentReady = await works());
+}
+// Dấu ? sẽ được thay bằng tham số $n do hàm gọi quyết định
+const likeCol = (col, ua) => (ua ? `unaccent(${col}) ILIKE unaccent(?)` : `${col} ILIKE ?`);
 
 /* ================================================================
  * A. NHÓM HÀM CHO ADMIN
@@ -201,19 +218,23 @@ async function updateTripStatus(tripId, newStatus) {
  * B. NHÓM HÀM CHO KHÁCH HÀNG
  * ================================================================ */
 
-// Gợi ý tỉnh/thành và tên bến khớp từ khóa (autocomplete)
+// Gợi ý tỉnh/thành và tên bến khớp từ khóa (autocomplete), không phân biệt dấu
 async function suggestProvinces(keyword) {
   const kw = String(keyword || '').trim();
   if (!kw) return [];
+  const ua = await ensureUnaccent();
+  const fill = (sql, n) => sql.split('?').join('$' + n);
   const { rows } = await pool.query(
     `SELECT label FROM (
         SELECT DISTINCT province AS label FROM stations
-         WHERE is_active AND province ILIKE $1
+         WHERE is_active AND ${fill(likeCol('province', ua), 1)}
         UNION
         SELECT DISTINCT name AS label FROM stations
-         WHERE is_active AND name ILIKE $1
-     ) x ORDER BY label LIMIT 8`,
-    ['%' + kw + '%']
+         WHERE is_active AND ${fill(likeCol('name', ua), 1)}
+     ) x
+     ORDER BY CASE WHEN ${fill(likeCol('label', ua), 2)} THEN 0 ELSE 1 END, label
+     LIMIT 8`,
+    ['%' + kw + '%', kw + '%']   // $1: chứa từ khóa, $2: bắt đầu bằng từ khóa (ưu tiên lên đầu)
   );
   return rows.map(r => r.label);
 }
@@ -227,15 +248,20 @@ const ORDER_BY = {
 
 // Tìm chuyến: chỉ lấy chuyến active, tính ghế trống, lọc & sắp xếp
 async function searchTrips({ origin, dest, date, timeSlot, busType, minPrice, maxPrice, sort } = {}) {
+  const ua = await ensureUnaccent();
   const params = [];
   const where = ["t.status = 'active'", `t.departure_time > ${NOW_VN}`];
   const add = (sql, val) => {
     params.push(val);
-    where.push(sql.replace('?', '$' + params.length));
+    where.push(sql.split('?').join('$' + params.length)); // mọi dấu ? trong cùng điều kiện dùng chung 1 tham số
   };
 
-  if (origin) add('r.origin_province ILIKE ?', '%' + origin + '%');
-  if (dest) add('r.destination_province ILIKE ?', '%' + dest + '%');
+  // Tuyến lưu tên tỉnh (vd "Lâm Đồng") còn người dùng hay gõ tên thành phố/bến (vd "Đà Lạt"),
+  // nên khớp thêm với tỉnh và tên bến của điểm đón (điểm đi) / điểm trả (điểm đến) của chuyến.
+  const stopMatch = type => `EXISTS (SELECT 1 FROM trip_stops s JOIN stations st ON st.id = s.station_id
+      WHERE s.trip_id = t.id AND s.stop_type = '${type}' AND (${likeCol('st.province', ua)} OR ${likeCol('st.name', ua)}))`;
+  if (origin) add(`(${likeCol('r.origin_province', ua)} OR ${stopMatch('pickup')})`, '%' + origin + '%');
+  if (dest) add(`(${likeCol('r.destination_province', ua)} OR ${stopMatch('dropoff')})`, '%' + dest + '%');
   if (/^\d{4}-\d{2}-\d{2}$/.test(date || ''))
     add('t.departure_time::date = ?', date);
   if (busType) add('b.bus_type = ?', busType);
