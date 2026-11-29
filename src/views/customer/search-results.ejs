@@ -1,6 +1,104 @@
-<!-- [TV3 - Nhóm 3: Lịch chạy và tìm kiếm chuyến] Giao diện Kết quả tìm kiếm, lọc & sắp xếp chuyến xe -->
 <%- include('../layouts/customer-header') %>
+
 <div class="container py-4">
-  <h2 class="h4 text-primary">Kết quả tìm kiếm chuyến xe</h2>
+  <!-- Thanh tìm kiếm (gửi GET, tải lại trang) -->
+  <form action="/tim-chuyen" method="GET" class="bg-white rounded-3 shadow-sm p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-3 position-relative">
+        <label for="origin" class="form-label small fw-semibold mb-1">Điểm đi</label>
+        <input type="text" class="form-control" id="origin" name="origin" value="<%= filters.origin %>"
+               autocomplete="off" data-suggest="#suggest-origin">
+        <div id="suggest-origin" class="list-group suggest-box shadow"></div>
+      </div>
+      <div class="col-12 col-md-3 position-relative">
+        <label for="dest" class="form-label small fw-semibold mb-1">Điểm đến</label>
+        <input type="text" class="form-control" id="dest" name="dest" value="<%= filters.dest %>"
+               autocomplete="off" data-suggest="#suggest-dest">
+        <div id="suggest-dest" class="list-group suggest-box shadow"></div>
+      </div>
+      <div class="col-8 col-md-3">
+        <label for="date" class="form-label small fw-semibold mb-1">Ngày đi</label>
+        <input type="date" class="form-control" id="date" name="date" value="<%= filters.date %>">
+      </div>
+      <div class="col-4 col-md-3">
+        <button type="submit" class="btn btn-brand w-100">Tìm</button>
+      </div>
+    </div>
+  </form>
+
+  <div class="row g-4">
+    <!-- Bộ lọc: thay đổi là gọi AJAX, không tải lại trang -->
+    <aside class="col-12 col-lg-3">
+      <form id="filter-form" class="bg-white rounded-3 shadow-sm p-3">
+        <input type="hidden" name="origin" value="<%= filters.origin %>">
+        <input type="hidden" name="dest" value="<%= filters.dest %>">
+        <input type="hidden" name="date" value="<%= filters.date %>">
+
+        <div class="mb-3">
+          <label for="sort" class="form-label fw-semibold">Sắp xếp</label>
+          <select class="form-select" id="sort" name="sort">
+            <option value="time_asc" <%= filters.sort === 'time_asc' ? 'selected' : '' %>>Giờ đi sớm nhất</option>
+            <option value="time_desc" <%= filters.sort === 'time_desc' ? 'selected' : '' %>>Giờ đi muộn nhất</option>
+            <option value="price_asc" <%= filters.sort === 'price_asc' ? 'selected' : '' %>>Giá thấp đến cao</option>
+            <option value="price_desc" <%= filters.sort === 'price_desc' ? 'selected' : '' %>>Giá cao đến thấp</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label for="timeSlot" class="form-label fw-semibold">Khung giờ khởi hành</label>
+          <select class="form-select" id="timeSlot" name="timeSlot">
+            <option value="">Tất cả</option>
+            <% [['00:00-06:00','Đêm khuya (00:00 – 06:00)'],['06:00-12:00','Buổi sáng (06:00 – 12:00)'],['12:00-18:00','Buổi chiều (12:00 – 18:00)'],['18:00-24:00','Buổi tối (18:00 – 24:00)']].forEach(function (s) { %>
+              <option value="<%= s[0] %>" <%= filters.timeSlot === s[0] ? 'selected' : '' %>><%= s[1] %></option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label for="busType" class="form-label fw-semibold">Loại xe</label>
+          <select class="form-select" id="busType" name="busType">
+            <option value="">Tất cả</option>
+            <% busTypes.forEach(function (bt) { %>
+              <option value="<%= bt %>" <%= filters.busType === bt ? 'selected' : '' %>><%= bt %></option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div class="mb-1">
+          <label class="form-label fw-semibold">Khoảng giá (đồng)</label>
+          <div class="d-flex gap-2">
+            <input type="number" class="form-control" name="minPrice" min="0" step="10000" placeholder="Từ" value="<%= filters.minPrice || '' %>" aria-label="Giá thấp nhất">
+            <input type="number" class="form-control" name="maxPrice" min="0" step="10000" placeholder="Đến" value="<%= filters.maxPrice || '' %>" aria-label="Giá cao nhất">
+          </div>
+        </div>
+      </form>
+    </aside>
+
+    <!-- Danh sách chuyến -->
+    <section class="col-12 col-lg-9">
+      <p class="small text-secondary mb-2" id="result-count" aria-live="polite"><%= trips.length %> chuyến phù hợp</p>
+      <div id="trip-list" class="d-flex flex-column gap-3">
+        <% if (trips.length === 0) { %>
+          <div class="alert alert-light border mb-0">Không có chuyến phù hợp. Hãy thử đổi ngày hoặc bỏ bớt bộ lọc.</div>
+        <% } %>
+        <% trips.forEach(function (t) { %>
+          <div class="card shadow-sm">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+              <div>
+                <div class="fw-bold"><%= t.route_name %></div>
+                <div class="fs-5"><%= fmtTime(t.departure_time) %> <i class="bi bi-arrow-right small"></i> <%= fmtTime(t.arrival_time) %></div>
+                <div class="small text-secondary"><%= fmtDate(t.departure_time) %> · <%= t.bus_type %> · Còn <%= t.available_seats %> ghế</div>
+              </div>
+              <div class="text-end">
+                <div class="text-brand fw-bold fs-5"><%= fmtMoney(t.ticket_price) %></div>
+                <a href="/chuyen-xe/<%= t.id %>" class="btn btn-brand btn-sm mt-1">Chọn chuyến</a>
+              </div>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    </section>
+  </div>
 </div>
+
 <%- include('../layouts/customer-footer') %>
