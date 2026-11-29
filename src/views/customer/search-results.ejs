@@ -87,11 +87,12 @@
               <div>
                 <div class="fw-bold"><%= t.route_name %></div>
                 <div class="fs-5"><%= fmtTime(t.departure_time) %> <i class="bi bi-arrow-right small"></i> <%= fmtTime(t.arrival_time) %></div>
-                <div class="small text-secondary"><%= fmtDate(t.departure_time) %> · <%= t.bus_type %> · Còn <%= t.available_seats %> ghế</div>
+                <div class="small text-secondary"><%= fmtDate(t.departure_time) %> · <%= t.bus_type %> · Còn <%= t.available_seats %>/<%= t.total_seats %> ghế</div>
               </div>
               <div class="text-end">
                 <div class="text-brand fw-bold fs-5"><%= fmtMoney(t.ticket_price) %></div>
-                <a href="/chuyen-xe/<%= t.id %>" class="btn btn-brand btn-sm mt-1">Chọn chuyến</a>
+                <a href="/chuyen-xe/<%= t.id %>" class="btn btn-outline-secondary btn-sm mt-1">Chi tiết lộ trình</a>
+                <a href="/dat-ve/<%= t.id %>" class="btn btn-brand btn-sm mt-1">Chọn ghế / Đặt vé</a>
               </div>
             </div>
           </div>

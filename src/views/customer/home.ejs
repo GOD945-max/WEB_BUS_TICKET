@@ -42,7 +42,7 @@
           <a class="card h-100 text-decoration-none text-reset shadow-sm"
              href="/tim-chuyen?origin=<%= encodeURIComponent(r.origin_province) %>&dest=<%= encodeURIComponent(r.destination_province) %>">
             <div class="card-body">
-              <h3 class="h6 fw-bold mb-1"><%= r.origin_province %> <i class="bi bi-arrow-right"></i> <%= r.destination_province %></h3>
+              <h3 class="h6 fw-bold mb-1"><%= r.name %></h3>
               <p class="small text-secondary mb-2"><%= r.duration_hours ? 'Khoảng ' + r.duration_hours + ' giờ' : '' %></p>
               <div class="d-flex justify-content-between align-items-end">
                 <span class="text-brand fw-bold">Từ <%= fmtMoney(r.min_price) %></span>
@@ -63,17 +63,18 @@
   <% } else { %>
     <div class="list-group shadow-sm">
       <% upcomingTrips.forEach(function (t) { %>
-        <a class="list-group-item list-group-item-action d-flex flex-wrap justify-content-between align-items-center gap-2"
-           href="/chuyen-xe/<%= t.id %>">
+        <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
           <div>
             <div class="fw-semibold"><%= t.route_name %></div>
             <div class="small text-secondary"><%= fmtDate(t.departure_time) %> · <%= fmtTime(t.departure_time) %> – <%= fmtTime(t.arrival_time) %> · <%= t.bus_type %></div>
           </div>
           <div class="text-end">
             <div class="text-brand fw-bold"><%= fmtMoney(t.ticket_price) %></div>
-            <div class="small text-secondary">Còn <%= t.available_seats %> ghế</div>
+            <div class="small text-secondary mb-1">Còn <%= t.available_seats %>/<%= t.total_seats %> ghế</div>
+            <a href="/chuyen-xe/<%= t.id %>" class="btn btn-outline-secondary btn-sm">Chi tiết</a>
+            <a href="/dat-ve/<%= t.id %>" class="btn btn-brand btn-sm">Chọn ghế</a>
           </div>
-        </a>
+        </div>
       <% }) %>
     </div>
   <% } %>

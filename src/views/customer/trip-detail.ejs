@@ -73,7 +73,7 @@
         <div class="text-brand fw-bold fs-3 mb-1"><%= fmtMoney(trip.ticket_price) %></div>
         <div class="mb-3">Còn <strong><%= trip.available_seats %></strong> ghế trống</div>
         <% if (bookable) { %>
-          <a href="/dat-ve/<%= trip.id %>" class="btn btn-brand w-100 btn-lg">Chọn ghế và đặt vé</a>
+          <a href="/dat-ve/<%= trip.id %>" class="btn btn-brand w-100 btn-lg">Tiếp tục chọn ghế và đặt vé</a>
         <% } else { %>
           <button class="btn btn-secondary w-100 btn-lg" disabled>
             <%= trip.status !== 'active' ? 'Chuyến không còn mở bán' : (trip.available_seats <= 0 ? 'Đã hết ghế' : 'Chuyến đã khởi hành') %>
