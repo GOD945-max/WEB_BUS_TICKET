@@ -1,2 +1,444 @@
-<!-- [TV5 - Nhóm 5: Vé điện tử, vận hành, báo cáo và trợ lý ảo] Giao diện Dashboard thống kê doanh thu & tỉ lệ lấp đầy -->
-<%- include('../layouts/admin-layout') %>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= typeof title !== 'undefined' ? title : 'Dashboard Thống kê' %> | Quản trị BusTicket</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <style>
+    body { background-color: #F8FAFC; color: #0F172A; }
+    .admin-topbar { background-color: #0F172A; }
+    .brand-accent { color: #FB923C; font-weight: 700; }
+    .kpi-card {
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      background: #FFFFFF;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+    }
+    .kpi-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+    }
+    .panel-card {
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      background: #FFFFFF;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 330px;
+      width: 100%;
+    }
+    .btn-orange { background-color: #EA580C; color: #FFFFFF; border-color: #EA580C; }
+    .btn-orange:hover { background-color: #C2410C; color: #FFFFFF; border-color: #C2410C; }
+    aside .nav-link[href="/admin/dashboard"] {
+      background-color: #FFF7ED;
+      color: #EA580C !important;
+      font-weight: 600;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+<%
+  const sum = typeof summary !== 'undefined' && summary ? summary : {};
+  const timeRows = typeof revenueByTime !== 'undefined' && Array.isArray(revenueByTime) ? revenueByTime : [];
+  const routeRows = typeof revenueByRoute !== 'undefined' && Array.isArray(revenueByRoute) ? revenueByRoute : [];
+  const f = typeof filters !== 'undefined' && filters ? filters : { startDate: '', endDate: '', groupBy: 'day' };
+
+  const totalRev = Number(sum.total_revenue || 0);
+  const totalTickets = Number(sum.total_tickets_sold || 0);
+  const checkedInTickets = Number(sum.checked_in_tickets || 0);
+  const totalTrips = Number(sum.total_trips || 0);
+  const totalCapacity = Number(sum.total_capacity || 0);
+  const avgOccupancy = Number(sum.avg_occupancy_rate || 0);
+  const paidBookings = Number(sum.paid_bookings || 0);
+  const cancelledBookings = Number(sum.cancelled_bookings || 0);
+
+  const moneyFmt = typeof fmtMoney === 'function'
+    ? fmtMoney
+    : function(v) { return new Intl.NumberFormat('vi-VN').format(Number(v || 0)) + ' đ'; };
+
+  // Chuỗi query xuất CSV giữ nguyên bộ lọc ngày đang chọn
+  const csvQuery = [
+    f.startDate ? 'startDate=' + encodeURIComponent(f.startDate) : '',
+    f.endDate ? 'endDate=' + encodeURIComponent(f.endDate) : '',
+    f.groupBy ? 'groupBy=' + encodeURIComponent(f.groupBy) : ''
+  ].filter(Boolean).join('&');
+
+  const safeChartJson = JSON.stringify({
+    groupBy: f.groupBy || 'day',
+    revenueByTime: timeRows,
+    revenueByRoute: routeRows
+  }).replace(/</g, '\\u003c');
+
+  function getOccBadgeClass(rate) {
+    const num = Number(rate || 0);
+    if (num >= 70) return 'bg-success';
+    if (num >= 40) return 'bg-primary';
+    if (num > 0) return 'bg-warning text-dark';
+    return 'bg-secondary';
+  }
+%>
+
+  <!-- Thanh điều hướng trên cùng -->
+  <nav class="navbar navbar-dark admin-topbar px-3 py-2 shadow-sm">
+    <div class="d-flex align-items-center gap-2">
+      <a class="navbar-brand mb-0 h6" href="/admin/dashboard">
+        <i class="bi bi-bus-front-fill me-1 text-warning"></i>
+        <span class="brand-accent">BusTicket</span> Quản trị Nhà xe
+      </a>
+    </div>
+    <div class="d-flex align-items-center gap-3 small text-light">
+      <% if (typeof currentUser !== 'undefined' && currentUser) { %>
+        <span class="d-none d-sm-inline text-white-50">
+          <i class="bi bi-person-badge me-1"></i><%= currentUser.full_name || currentUser.email %>
+        </span>
+      <% } %>
+      <a class="btn btn-outline-light btn-sm" href="/staff/checkin">
+        <i class="bi bi-qr-code-scan me-1"></i>Cổng Soát vé
+      </a>
+      <a class="text-white text-decoration-none" href="/">
+        <i class="bi bi-box-arrow-up-right me-1"></i>Trang khách hàng
+      </a>
+    </div>
+  </nav>
+
+  <div class="container-fluid">
+    <div class="row">
+      <!-- Sidebar Quản trị chung -->
+      <aside class="col-md-3 col-lg-2 p-3 bg-white border-end min-vh-100">
+        <%- include('../layouts/admin-layout', { navigationOnly: true }) %>
+      </aside>
+
+      <!-- Nội dung chính Dashboard -->
+      <main class="col-md-9 col-lg-10 p-3 p-md-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h1 class="h4 fw-bold mb-1">Dashboard Báo cáo Doanh thu &amp; Tỉ lệ lấp đầy</h1>
+            <p class="text-secondary small mb-0">
+              Thống kê hiệu quả vận hành theo <strong>Thời gian</strong> và theo <strong>Tuyến xe</strong> trực tiếp từ PostgreSQL.
+            </p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <a
+              href="/admin/dashboard/export-csv<%= csvQuery ? '?' + csvQuery : '' %>"
+              class="btn btn-outline-success btn-sm fw-semibold"
+            >
+              <i class="bi bi-file-earmark-spreadsheet me-1"></i>Xuất CSV Excel
+            </a>
+            <button type="button" onclick="window.print()" class="btn btn-outline-secondary btn-sm">
+              <i class="bi bi-printer me-1"></i>In báo cáo
+            </button>
+          </div>
+        </div>
+
+        <!-- Bộ lọc khoảng thời gian (Từ ngày - Đến ngày & Nhóm theo Ngày/Tháng) -->
+        <form id="dashboardFilterForm" method="GET" action="/admin/dashboard" class="panel-card p-3 mb-4 shadow-sm">
+          <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3 col-lg-2">
+              <label for="startDateInput" class="form-label small fw-semibold mb-1">Từ ngày</label>
+              <input
+                id="startDateInput"
+                type="date"
+                name="startDate"
+                value="<%= f.startDate || '' %>"
+                class="form-control form-control-sm"
+              />
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
+              <label for="endDateInput" class="form-label small fw-semibold mb-1">Đến ngày</label>
+              <input
+                id="endDateInput"
+                type="date"
+                name="endDate"
+                value="<%= f.endDate || '' %>"
+                class="form-control form-control-sm"
+              />
+            </div>
+            <div class="col-12 col-md-3 col-lg-2">
+              <label for="groupBySelect" class="form-label small fw-semibold mb-1">Nhóm thời gian</label>
+              <select id="groupBySelect" name="groupBy" class="form-select form-select-sm">
+                <option value="day" <%= f.groupBy !== 'month' ? 'selected' : '' %>>Theo từng ngày</option>
+                <option value="month" <%= f.groupBy === 'month' ? 'selected' : '' %>>Theo từng tháng</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-3 col-lg-2 d-flex gap-2">
+              <button type="submit" class="btn btn-orange btn-sm w-100 fw-semibold">
+                <i class="bi bi-funnel-fill me-1"></i>Xem thống kê
+              </button>
+              <a href="/admin/dashboard" class="btn btn-outline-secondary btn-sm" title="Xem toàn thời gian">Tất cả</a>
+            </div>
+            <div class="col-12 col-lg-4 d-flex flex-wrap gap-1 justify-content-lg-end">
+              <button type="button" class="btn btn-light border btn-sm quick-range-btn" data-days="7">7 ngày qua</button>
+              <button type="button" class="btn btn-light border btn-sm quick-range-btn" data-days="30">30 ngày qua</button>
+              <button type="button" class="btn btn-light border btn-sm quick-range-btn" data-days="month">Tháng này</button>
+            </div>
+          </div>
+        </form>
+
+        <!-- 4 THẺ KPI TỔNG QUAN -->
+        <div class="row g-3 mb-4">
+          <!-- KPI 1: Tổng doanh thu -->
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="text-secondary small fw-medium">Tổng doanh thu thực thu</div>
+                  <div class="fs-4 fw-bold mt-1" style="color: #EA580C;"><%= moneyFmt(totalRev) %></div>
+                </div>
+                <span class="kpi-icon" style="background-color: #FFF7ED; color: #EA580C;">
+                  <i class="bi bi-cash-stack"></i>
+                </span>
+              </div>
+              <div class="small text-muted mt-2">
+                Từ <strong><%= paidBookings %></strong> đơn hợp lệ (<%= cancelledBookings %> đơn đã hủy)
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 2: Tổng số vé bán -->
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="text-secondary small fw-medium">Tổng số vé đã bán</div>
+                  <div class="fs-4 fw-bold text-primary mt-1"><%= totalTickets %> <span class="fs-6 fw-normal">vé</span></div>
+                </div>
+                <span class="kpi-icon bg-primary-subtle text-primary">
+                  <i class="bi bi-ticket-perforated-fill"></i>
+                </span>
+              </div>
+              <div class="small text-muted mt-2">
+                Đã soát lên xe: <strong class="text-success"><%= checkedInTickets %></strong> vé
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 3: Tổng số chuyến -->
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="text-secondary small fw-medium">Tổng số chuyến vận hành</div>
+                  <div class="fs-4 fw-bold text-dark mt-1"><%= totalTrips %> <span class="fs-6 fw-normal">chuyến</span></div>
+                </div>
+                <span class="kpi-icon bg-dark-subtle text-dark">
+                  <i class="bi bi-signpost-split-fill"></i>
+                </span>
+              </div>
+              <div class="small text-muted mt-2">
+                Tổng ghế cung ứng: <strong><%= totalCapacity %></strong> chỗ
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 4: Tỉ lệ lấp đầy trung bình (%) -->
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="kpi-card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="text-secondary small fw-medium">Tỉ lệ lấp đầy trung bình</div>
+                  <div class="fs-4 fw-bold text-success mt-1"><%= avgOccupancy %>%</div>
+                </div>
+                <span class="kpi-icon bg-success-subtle text-success">
+                  <i class="bi bi-pie-chart-fill"></i>
+                </span>
+              </div>
+              <div class="progress mt-2" style="height: 7px;">
+                <div
+                  class="progress-bar bg-success"
+                  role="progressbar"
+                  style="width: <%= Math.min(avgOccupancy, 100) %>%;"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 BIỂU ĐỒ CHART.JS TRỰC QUAN -->
+        <div class="row g-4 mb-4">
+          <!-- Biểu đồ 1: Theo Thời gian -->
+          <div class="col-12 col-xl-6">
+            <div class="panel-card p-3 p-md-4 h-100 shadow-sm">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h2 class="h6 fw-bold mb-0">
+                    <i class="bi bi-bar-chart-line-fill text-warning me-1"></i>
+                    Doanh thu &amp; Số vé bán theo Thời gian
+                  </h2>
+                  <div class="text-muted" style="font-size: 0.78rem;">
+                    Cột: Doanh thu (VNĐ) • Đường: Số lượng vé bán (<%= f.groupBy === 'month' ? 'Theo tháng' : 'Theo ngày' %>)
+                  </div>
+                </div>
+                <span class="badge bg-light text-dark border"><%= timeRows.length %> mốc</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="timeRevenueChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Biểu đồ 2: Theo Tuyến xe -->
+          <div class="col-12 col-xl-6">
+            <div class="panel-card p-3 p-md-4 h-100 shadow-sm">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h2 class="h6 fw-bold mb-0">
+                    <i class="bi bi-graph-up-arrow text-success me-1"></i>
+                    Doanh thu &amp; Tỉ lệ lấp đầy (%) theo Tuyến xe
+                  </h2>
+                  <div class="text-muted" style="font-size: 0.78rem;">
+                    Cột: Doanh thu (VNĐ) • Đường: Tỉ lệ lấp đầy ghế (%)
+                  </div>
+                </div>
+                <span class="badge bg-light text-dark border"><%= routeRows.length %> tuyến</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="routeOccupancyChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 BẢNG SỐ LIỆU CHI TIẾT (THEO TUYẾN & THEO THỜI GIAN) -->
+        <div class="row g-4">
+          <!-- Bảng chi tiết theo Tuyến xe -->
+          <div class="col-12 col-xl-7">
+            <div class="panel-card shadow-sm overflow-hidden h-100">
+              <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+                <h3 class="h6 fw-bold mb-0">
+                  <i class="bi bi-map-fill text-primary me-1"></i>
+                  Bảng thống kê chi tiết theo từng Tuyến xe
+                </h3>
+                <a href="/admin/bookings" class="small text-decoration-none">Xem đơn đặt chỗ &rarr;</a>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Tuyến xe</th>
+                      <th class="text-center">Số chuyến</th>
+                      <th class="text-center">Vé bán / Ghế</th>
+                      <th>Tỉ lệ lấp đầy</th>
+                      <th class="text-end">Doanh thu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% if (routeRows.length === 0) { %>
+                      <tr>
+                        <td colspan="5" class="text-center text-secondary py-4">
+                          Chưa có dữ liệu chuyến xe trong khoảng thời gian đã chọn.
+                        </td>
+                      </tr>
+                    <% } %>
+                    <% routeRows.forEach(function(r) {
+                         const occ = Number(r.occupancy_rate || 0);
+                    %>
+                      <tr>
+                        <td>
+                          <div class="fw-semibold"><%= r.route_name %></div>
+                          <div class="text-muted" style="font-size: 0.75rem;">
+                            <%= r.origin_province %> &rarr; <%= r.destination_province %>
+                          </div>
+                        </td>
+                        <td class="text-center"><%= r.trip_count %></td>
+                        <td class="text-center">
+                          <strong><%= r.tickets_sold %></strong> <span class="text-muted">/ <%= r.total_capacity %></span>
+                        </td>
+                        <td style="min-width: 130px;">
+                          <div class="d-flex align-items-center gap-2">
+                            <span class="badge <%= getOccBadgeClass(occ) %>"><%= occ %>%</span>
+                            <div class="progress flex-grow-1" style="height: 6px;">
+                              <div class="progress-bar bg-success" style="width: <%= Math.min(occ, 100) %>%;"></div>
+                            </div>
+                          </div>
+                        </td>
+                        <td class="text-end fw-bold" style="color: #EA580C;"><%= moneyFmt(r.revenue) %></td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                  <% if (routeRows.length > 0) { %>
+                    <tfoot class="table-light fw-bold">
+                      <tr>
+                        <td>Tổng cộng (<%= routeRows.length %> tuyến)</td>
+                        <td class="text-center"><%= totalTrips %></td>
+                        <td class="text-center"><%= totalTickets %> / <%= totalCapacity %></td>
+                        <td><span class="badge bg-dark"><%= avgOccupancy %>%</span></td>
+                        <td class="text-end" style="color: #EA580C;"><%= moneyFmt(totalRev) %></td>
+                      </tr>
+                    </tfoot>
+                  <% } %>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bảng chi tiết theo Thời gian -->
+          <div class="col-12 col-xl-5">
+            <div class="panel-card shadow-sm overflow-hidden h-100">
+              <div class="p-3 border-bottom">
+                <h3 class="h6 fw-bold mb-0">
+                  <i class="bi bi-calendar3 text-danger me-1"></i>
+                  Bảng thống kê theo Thời gian (<%= f.groupBy === 'month' ? 'Tháng' : 'Ngày' %>)
+                </h3>
+              </div>
+              <div class="table-responsive" style="max-height: 430px;">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light sticky-top">
+                    <tr>
+                      <th>Mốc thời gian</th>
+                      <th class="text-center">Chuyến</th>
+                      <th class="text-center">Vé bán</th>
+                      <th class="text-center">Lấp đầy</th>
+                      <th class="text-end">Doanh thu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% if (timeRows.length === 0) { %>
+                      <tr>
+                        <td colspan="5" class="text-center text-secondary py-4">
+                          Chưa có dữ liệu phát sinh trong khoảng ngày này.
+                        </td>
+                      </tr>
+                    <% } %>
+                    <% timeRows.slice().reverse().forEach(function(t) { %>
+                      <tr>
+                        <td class="fw-semibold font-monospace small"><%= t.period_label %></td>
+                        <td class="text-center"><%= t.trip_count %></td>
+                        <td class="text-center"><strong><%= t.tickets_sold %></strong>/<%= t.total_capacity %></td>
+                        <td class="text-center">
+                          <span class="badge <%= getOccBadgeClass(t.occupancy_rate) %>"><%= t.occupancy_rate %>%</span>
+                        </td>
+                        <td class="text-end fw-semibold"><%= moneyFmt(t.revenue) %></td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Dữ liệu JSON an toàn nhúng từ Server cho admin-charts.js -->
+  <script id="dashboard-chart-data" type="application/json"><%- safeChartJson %></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="/js/admin-charts.js"></script>
+</body>
+</html>

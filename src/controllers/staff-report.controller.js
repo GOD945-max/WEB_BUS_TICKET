@@ -65,6 +65,9 @@ function ensureActionRoutesMounted(app) {
       previewElectronicTicket
     );
   }
+  if (!hasRegisteredRoute(app, 'get', '/admin/dashboard/export-csv')) {
+    app.get('/admin/dashboard/export-csv', requireRole('admin'), exportDashboardCsv);
+  }
 }
 
 /**
@@ -364,9 +367,27 @@ async function handleCheckin(req, res) {
 }
 
 // ============================================================================
-// 3. DASHBOARD BÁO CÁO & THỐNG KÊ (SẼ NÂNG CẤP GIAO DIỆN BIỂU ĐỒ Ở NGÀY 5)
+// 3. DASHBOARD BÁO CÁO & THỐNG KÊ (NGÀY 5 — /admin/dashboard)
 // ============================================================================
 
+/**
+ * Thoát chuỗi an toàn khi xuất tệp CSV mở trực tiếp trên Microsoft Excel (UTF-8 BOM).
+ *
+ * @param {any} val
+ * @returns {string}
+ */
+function escapeCsvCell(val) {
+  const str = val === null || val === undefined ? '' : String(val);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * Hiển thị trang Dashboard Báo cáo Doanh thu, Số vé bán & Tỉ lệ lấp đầy (`GET /admin/dashboard`),
+ * đồng thời hỗ trợ trả JSON khi có `?format=json`.
+ */
 async function renderDashboard(req, res, next) {
   try {
     ensureActionRoutesMounted(req.app);
@@ -381,6 +402,16 @@ async function renderDashboard(req, res, next) {
       ReportModel.getRevenueAndOccupancyByRoute({ startDate, endDate }),
     ]);
 
+    if (String(req.query.format || '').toLowerCase() === 'json') {
+      return res.json({
+        success: true,
+        filters: { startDate, endDate, groupBy },
+        summary,
+        revenueByTime,
+        revenueByRoute,
+      });
+    }
+
     return res.render('admin/dashboard', {
       title: 'Dashboard Thống kê Doanh thu & Tỉ lệ lấp đầy',
       currentUser: (res.locals && res.locals.currentUser) || (req.session && req.session.user) || null,
@@ -391,6 +422,91 @@ async function renderDashboard(req, res, next) {
       filters: { startDate, endDate, groupBy },
       ...viewHelpers,
     });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * Xuất báo cáo thống kê Doanh thu & Tỉ lệ lấp đầy (Theo thời gian & Theo tuyến) ra file CSV (`GET /admin/dashboard/export-csv`).
+ */
+async function exportDashboardCsv(req, res, next) {
+  try {
+    const startDate = String(req.query.startDate || '').trim();
+    const endDate = String(req.query.endDate || '').trim();
+    const groupBy = req.query.groupBy === 'month' ? 'month' : 'day';
+
+    const [summary, revenueByTime, revenueByRoute] = await Promise.all([
+      ReportModel.getOverviewMetrics({ startDate, endDate }),
+      ReportModel.getRevenueAndTicketsByTime({ startDate, endDate, groupBy }),
+      ReportModel.getRevenueAndOccupancyByRoute({ startDate, endDate }),
+    ]);
+
+    const lines = [];
+    lines.push('BAO CAO THONG KE DOANH THU VA TI LE LAP DAY - BUSTICKET');
+    lines.push(
+      [
+        'Tu ngay',
+        escapeCsvCell(startDate || 'Tat ca'),
+        'Den ngay',
+        escapeCsvCell(endDate || 'Tat ca'),
+      ].join(',')
+    );
+    lines.push(
+      [
+        'Tong doanh thu (VND)',
+        escapeCsvCell(summary.total_revenue),
+        'Tong ve da ban',
+        escapeCsvCell(summary.total_tickets_sold),
+        'Tong chuyen',
+        escapeCsvCell(summary.total_trips),
+        'Ti le lap day TB (%)',
+        escapeCsvCell(summary.avg_occupancy_rate),
+      ].join(',')
+    );
+    lines.push('');
+
+    lines.push('1. THONG KE THEO THOI GIAN');
+    lines.push('Moc thoi gian,So chuyen,Tong ghe cung ung,So ve da ban,Ti le lap day (%),Doanh thu (VND)');
+    revenueByTime.forEach((row) => {
+      lines.push(
+        [
+          escapeCsvCell(row.period_label),
+          escapeCsvCell(row.trip_count),
+          escapeCsvCell(row.total_capacity),
+          escapeCsvCell(row.tickets_sold),
+          escapeCsvCell(row.occupancy_rate),
+          escapeCsvCell(row.revenue),
+        ].join(',')
+      );
+    });
+    lines.push('');
+
+    lines.push('2. THONG KE THEO TUYEN XE');
+    lines.push('Ma tuyen,Ten tuyen,Tinh di,Tinh den,So chuyen,Tong ghe cung ung,So ve da ban,Ti le lap day (%),Doanh thu (VND)');
+    revenueByRoute.forEach((row) => {
+      lines.push(
+        [
+          escapeCsvCell(row.route_id),
+          escapeCsvCell(row.route_name),
+          escapeCsvCell(row.origin_province),
+          escapeCsvCell(row.destination_province),
+          escapeCsvCell(row.trip_count),
+          escapeCsvCell(row.total_capacity),
+          escapeCsvCell(row.tickets_sold),
+          escapeCsvCell(row.occupancy_rate),
+          escapeCsvCell(row.revenue),
+        ].join(',')
+      );
+    });
+
+    const csvContent = `\uFEFF${lines.join('\r\n')}\r\n`;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="busticket_dashboard_report.csv"'
+    );
+    return res.status(200).send(csvContent);
   } catch (err) {
     return next(err);
   }
@@ -414,6 +530,7 @@ router.get(
   previewElectronicTicket
 );
 router.get('/admin/dashboard', requireRole('admin'), renderDashboard);
+router.get('/admin/dashboard/export-csv', requireRole('admin'), exportDashboardCsv);
 
 module.exports = {
   router,
@@ -424,4 +541,5 @@ module.exports = {
   renderCheckin,
   handleCheckin,
   renderDashboard,
+  exportDashboardCsv,
 };
