@@ -1,36 +1,43 @@
-<%# Footer khách hàng + nhúng script chung và chatbot của TV5 (TV3) %>
+<%# [Unified UI - BusTicket Modern Minimalist] Footer khách hàng + Script AJAX tìm kiếm & Chatbot %>
 </main>
-<footer class="bg-dark text-light mt-5 py-4">
+<footer class="text-light mt-5 py-4" style="background-color: #0F172A; border-top: 3px solid #EA580C;">
   <div class="container">
     <div class="row g-4">
       <div class="col-md-5">
-        <h6 class="fw-bold">FUTA Bus – Đặt vé xe khách liên tỉnh</h6>
-        <p class="small text-secondary mb-0">Đặt vé trực tuyến, giữ chỗ 10 phút, hoàn tiền 100% nếu nhà xe hủy chuyến.</p>
+        <div class="fw-bold fs-5 mb-2" style="color: #FB923C;">
+          <i class="bi bi-bus-front-fill me-1"></i>BusTicket
+        </div>
+        <p class="small mb-0" style="color: #94A3B8; line-height: 1.6;">
+          Nền tảng đặt vé xe khách liên tỉnh trực tuyến — Chọn ghế trực quan, giữ chỗ 10 phút, vé điện tử QR tức thì và hoàn tiền 100% nếu nhà xe hủy chuyến.
+        </p>
       </div>
       <div class="col-6 col-md-3">
-        <h6 class="fw-bold">Liên kết</h6>
-        <ul class="list-unstyled small mb-0">
-          <li><a class="link-secondary text-decoration-none" href="/tim-chuyen">Tìm chuyến</a></li>
-          <li><a class="link-secondary text-decoration-none" href="/tra-cuu-ve">Tra cứu vé</a></li>
-          <li><a class="link-secondary text-decoration-none" href="/gioi-thieu">Giới thiệu</a></li>
+        <h6 class="fw-semibold text-white mb-2">Khám phá</h6>
+        <ul class="list-unstyled small mb-0 d-flex flex-column gap-1">
+          <li><a class="text-decoration-none" style="color: #CBD5E1;" href="/tim-chuyen">Tìm chuyến xe</a></li>
+          <li><a class="text-decoration-none" style="color: #CBD5E1;" href="/tra-cuu-ve">Tra cứu &amp; hủy vé</a></li>
+          <li><a class="text-decoration-none" style="color: #CBD5E1;" href="/tin-tuc">Tin tức &amp; Khuyến mãi</a></li>
+          <li><a class="text-decoration-none" style="color: #CBD5E1;" href="/gioi-thieu">Giới thiệu BusTicket</a></li>
         </ul>
       </div>
       <div class="col-6 col-md-4">
-        <h6 class="fw-bold">Hỗ trợ</h6>
-        <ul class="list-unstyled small mb-0">
-          <li><a class="link-secondary text-decoration-none" href="/chinh-sach">Chính sách hoàn/hủy vé</a></li>
-          <li><a class="link-secondary text-decoration-none" href="/faq">Câu hỏi thường gặp</a></li>
+        <h6 class="fw-semibold text-white mb-2">Hỗ trợ hành khách</h6>
+        <ul class="list-unstyled small mb-0 d-flex flex-column gap-1">
+          <li><a class="text-decoration-none" style="color: #CBD5E1;" href="/chinh-sach">Chính sách hoàn / hủy vé</a></li>
+          <li><a class="text-decoration-none" style="color: #CBD5E1;" href="/faq">Câu hỏi thường gặp (FAQ)</a></li>
+          <li style="color: #94A3B8;"><i class="bi bi-telephone me-1" style="color: #FB923C;"></i>Hotline: 1900 6067</li>
         </ul>
       </div>
     </div>
-    <hr class="border-secondary">
-    <p class="small text-secondary text-center mb-0">&copy; <%= new Date().getFullYear() %> FUTA Bus – Đồ án môn Web Application Development</p>
+    <hr style="border-color: #1E293B;" class="my-3" />
+    <p class="small text-center mb-0" style="color: #64748B;">
+      &copy; <%= new Date().getFullYear() %> BusTicket – Hệ thống Đặt vé Xe khách Liên tỉnh (Web Application Development)
+    </p>
   </div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/js/ajax-search.js"></script>
-<%# Bong bóng chatbot do TV5 phụ trách; nếu file chưa có thì trình duyệt chỉ báo 404 trong console %>
 <script src="/js/ajax-chatbot.js" defer></script>
 </body>
 </html>

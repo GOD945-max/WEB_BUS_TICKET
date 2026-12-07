@@ -1,1 +1,84 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><%= title %></title><script src="https://cdn.tailwindcss.com"></script></head><body class="bg-slate-50 text-slate-800"><main class="max-w-5xl mx-auto p-6"><a href="/" class="text-blue-700">Trang chủ</a><h1 class="text-3xl font-bold my-6">Chính sách hoàn & hủy vé</h1><p class="rounded-2xl bg-white p-5 shadow-md">Hủy vé cá nhân trước ít nhất 24 giờ. Nhà xe hủy chuyến: hoàn 100% cho đơn đã thanh toán; đơn chưa thanh toán được hoàn 0.</p><% articles.forEach(a=>{ %><article class="rounded-2xl bg-white p-5 shadow-md mt-4"><h2 class="text-xl font-bold"><%= a.title %></h2><p class="whitespace-pre-wrap mt-2"><%= a.content %></p></article><% }) %></main></body></html>
+<!-- [Unified UI - BusTicket Modern Minimalist] Trang tĩnh Chính sách hoàn & hủy vé (Bắt buộc dùng Tailwind CSS) -->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= typeof title !== 'undefined' ? title + ' | BusTicket' : 'Chính sách hoàn & hủy vé | BusTicket' %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col antialiased">
+  <header class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <a href="/" class="text-xl font-bold tracking-tight text-orange-600 flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-orange-600 text-white text-sm font-bold">BT</span>
+        <span>BusTicket</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-1 text-sm font-medium text-slate-600">
+        <a href="/" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Trang chủ</a>
+        <a href="/tim-chuyen" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Tìm chuyến</a>
+        <a href="/tin-tuc" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Tin tức</a>
+        <a href="/gioi-thieu" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Giới thiệu</a>
+        <a href="/chinh-sach" class="px-3 py-2 rounded-lg text-orange-600 bg-orange-50 font-semibold">Chính sách</a>
+        <a href="/faq" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">FAQ</a>
+        <a href="/tra-cuu-ve" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Tra cứu vé</a>
+      </nav>
+      <div class="flex items-center gap-2 text-sm">
+        <a href="/auth/login" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-100 transition">Đăng nhập</a>
+        <a href="/tim-chuyen" class="px-3.5 py-2 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 transition">Đặt vé ngay</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="bg-gradient-to-br from-orange-50 to-orange-100/70 border-b border-orange-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+      <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-white text-orange-600 border border-orange-200 mb-3">
+        Quy định hành khách
+      </span>
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight mb-3">Chính sách Hoàn &amp; Hủy vé</h1>
+      <p class="text-slate-600 max-w-2xl leading-relaxed">
+        Áp dụng thống nhất cho cả khách hàng có tài khoản và khách đặt vé không cần tài khoản (Guest Checkout) trên toàn hệ thống BusTicket.
+      </p>
+    </div>
+  </section>
+
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-10 flex-1 space-y-6">
+    <div class="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm border-l-4 border-l-orange-600">
+      <h2 class="text-lg font-bold text-slate-900 mb-2">Tóm tắt quy định áp dụng</h2>
+      <ul class="list-disc pl-5 space-y-2 text-sm text-slate-600 leading-relaxed">
+        <li><strong>Thời gian giữ ghế tạm thời:</strong> 10 phút kể từ lúc chọn ghế và tạo đơn (<code class="text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded">pending</code>). Quá 10 phút chưa thanh toán, hệ thống tự động hủy giữ chỗ (<code class="text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">expired</code>) để nhả ghế.</li>
+        <li><strong>Hủy vé chủ động bởi hành khách:</strong> Được phép hủy trực tuyến trước giờ khởi hành ít nhất <strong>24 giờ</strong>.</li>
+        <li><strong>Trường hợp nhà xe hủy chuyến:</strong> Tự động hoàn tiền <strong>100%</strong> cho toàn bộ đơn đã thanh toán; đơn chưa thanh toán được hủy và hoàn 0đ.</li>
+      </ul>
+    </div>
+
+    <% (Array.isArray(articles) ? articles : []).forEach(function (a) { %>
+      <article class="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm">
+        <h2 class="text-xl font-bold text-slate-900"><%= a.title %></h2>
+        <p class="whitespace-pre-wrap text-slate-600 leading-relaxed mt-3"><%= a.content %></p>
+      </article>
+    <% }); %>
+  </main>
+
+  <footer class="bg-slate-900 text-slate-300 border-t-4 border-orange-600 mt-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
+      <div>
+        <span class="font-bold text-orange-400">BusTicket</span> — Hệ thống Đặt vé Xe khách Liên tỉnh.
+      </div>
+      <div class="flex flex-wrap items-center gap-4 text-slate-400">
+        <a href="/gioi-thieu" class="hover:text-white">Giới thiệu</a>
+        <a href="/chinh-sach" class="hover:text-white">Chính sách</a>
+        <a href="/faq" class="hover:text-white">FAQ</a>
+        <a href="/tra-cuu-ve" class="hover:text-white">Tra cứu vé</a>
+      </div>
+    </div>
+  </footer>
+  <script src="/js/ajax-chatbot.js" defer></script>
+</body>
+</html>

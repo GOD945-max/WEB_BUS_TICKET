@@ -59,6 +59,9 @@ app.get('/', CustomerTripController.renderHome);
 app.get('/tim-chuyen', CustomerTripController.renderSearchResults);
 app.get('/chuyen-xe/:id', CustomerTripController.renderTripDetail);
 app.get('/admin/trips', AdminTripController.listSchedule);
+app.post('/admin/trips', AdminTripController.createTrip);
+app.post('/admin/trips/:id/stops', AdminTripController.manageStops);
+app.post('/admin/trips/:id/status', AdminTripController.changeStatus);
 app.get('/api/provinces/suggest', CustomerTripController.apiSuggestProvinces);
 app.get('/api/trips/filter', CustomerTripController.apiFilterTrips);
 
@@ -69,9 +72,7 @@ app.get('/tra-cuu-ve', BookingController.renderLookupTicket);
 app.get('/api/trips/:id/seats', BookingController.apiGetTripSeats);
 
 // === NHÓM 5 (TV5): VÉ ĐIỆN TỬ, VẬN HÀNH, BÁO CÁO & TRỢ LÝ ẢO ===
-app.get('/admin/bookings', StaffReportController.renderAdminBookings);
-app.get('/admin/dashboard', StaffReportController.renderDashboard);
-app.get('/staff/checkin', StaffReportController.renderCheckin);
+app.use('/', StaffReportController.router);
 app.post('/api/chatbot/ask', ChatbotController.ask);
 
 // Job ngầm 30 giây/lần tự động nhả ghế giữ quá hạn 10 phút (pending -> expired)
