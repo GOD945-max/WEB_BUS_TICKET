@@ -305,6 +305,9 @@ const ReportModel = {
       if (booking.status === 'cancelled') {
         throw new Error(`Đơn đặt chỗ ${cleanCode} đã ở trạng thái hủy trước đó.`);
       }
+      if (booking.status === 'expired') {
+        throw new Error(`Đơn ${cleanCode} đã hết hạn giữ chỗ (expired) và tự động nhả ghế trước đó, không thể hủy lại.`);
+      }
       if (booking.status === 'checked_in') {
         throw new Error(`Đơn ${cleanCode} đã soát vé lên xe (checked-in), không thể hủy.`);
       }

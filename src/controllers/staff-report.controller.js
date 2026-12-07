@@ -317,22 +317,10 @@ async function renderCheckin(req, res, next) {
       selectedTripId = selectedTrip ? selectedTrip.id : null;
     }
 
-    let passengers = selectedTripId ? await ReportModel.getPassengersByTrip(selectedTripId) : [];
+    const allPassengers = selectedTripId ? await ReportModel.getPassengersByTrip(selectedTripId) : [];
 
-    // Hỗ trợ lọc nhanh tên / SĐT / mã ghế ngay trong chuyến đang chọn
-    if (filters.q) {
-      const kw = filters.q.toLowerCase();
-      passengers = passengers.filter(
-        (p) =>
-          String(p.seat_code || '').toLowerCase().includes(kw) ||
-          String(p.ticket_code || '').toLowerCase().includes(kw) ||
-          String(p.booking_code || '').toLowerCase().includes(kw) ||
-          String(p.passenger_name || '').toLowerCase().includes(kw) ||
-          String(p.passenger_phone || '').toLowerCase().includes(kw)
-      );
-    }
-
-    const checkinStats = passengers.reduce(
+    // Tính tiến độ soát vé trên TOÀN BỘ hành khách của chuyến trước khi lọc từ khóa tìm kiếm `q`
+    const checkinStats = allPassengers.reduce(
       (acc, p) => {
         if (p.ticket_status === 'paid') acc.waiting += 1;
         if (p.ticket_status === 'checked_in') acc.checkedIn += 1;
@@ -345,6 +333,20 @@ async function renderCheckin(req, res, next) {
     checkinStats.totalValid = totalValid;
     checkinStats.progressPercent =
       totalValid > 0 ? Math.round((checkinStats.checkedIn * 100) / totalValid) : 0;
+
+    // Hỗ trợ lọc nhanh tên / SĐT / mã ghế ngay trong chuyến đang chọn
+    let passengers = allPassengers;
+    if (filters.q) {
+      const kw = filters.q.toLowerCase();
+      passengers = allPassengers.filter(
+        (p) =>
+          String(p.seat_code || '').toLowerCase().includes(kw) ||
+          String(p.ticket_code || '').toLowerCase().includes(kw) ||
+          String(p.booking_code || '').toLowerCase().includes(kw) ||
+          String(p.passenger_name || '').toLowerCase().includes(kw) ||
+          String(p.passenger_phone || '').toLowerCase().includes(kw)
+      );
+    }
 
     return res.render('staff/checkin', {
       title: 'Cổng Nhân viên Soát vé (Check-in) tại bến',
