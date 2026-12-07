@@ -46,9 +46,13 @@
       transition: color 0.15s ease, background-color 0.15s ease;
     }
     .bt-navbar .nav-link:hover,
-    .bt-navbar .nav-link:focus {
+    .bt-navbar .nav-link:focus,
+    .bt-navbar .nav-link.active {
       color: var(--brand);
       background-color: var(--brand-soft);
+    }
+    .bt-navbar .nav-link.active {
+      font-weight: 600;
     }
     .btn-brand {
       background-color: var(--brand);
@@ -84,6 +88,13 @@
   </style>
 </head>
 <body class="d-flex flex-column min-vh-100">
+<%
+  const activePath = typeof currentPath !== 'undefined' && currentPath ? String(currentPath) : '';
+  const isNavActive = function (href) {
+    if (href === '/') return activePath === '/';
+    return activePath === href || activePath.startsWith(href + '/');
+  };
+%>
 <nav class="navbar navbar-expand-lg bt-navbar sticky-top shadow-sm">
   <div class="container">
     <a class="navbar-brand d-flex align-items-center gap-1" href="/">
@@ -96,13 +107,19 @@
     </button>
     <div class="collapse navbar-collapse" id="mainNav">
       <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
-        <li class="nav-item"><a class="nav-link" href="/">Trang chủ</a></li>
-        <li class="nav-item"><a class="nav-link" href="/tim-chuyen">Tìm chuyến</a></li>
-        <li class="nav-item"><a class="nav-link" href="/tin-tuc">Tin tức</a></li>
-        <li class="nav-item"><a class="nav-link" href="/gioi-thieu">Giới thiệu</a></li>
-        <li class="nav-item"><a class="nav-link" href="/chinh-sach">Chính sách</a></li>
-        <li class="nav-item"><a class="nav-link" href="/faq">FAQ</a></li>
-        <li class="nav-item"><a class="nav-link" href="/tra-cuu-ve">Tra cứu vé</a></li>
+        <% [
+          ['/',           'Trang chủ'],
+          ['/tim-chuyen', 'Tìm chuyến'],
+          ['/tin-tuc',    'Tin tức'],
+          ['/gioi-thieu', 'Giới thiệu'],
+          ['/chinh-sach', 'Chính sách'],
+          ['/faq',        'FAQ'],
+          ['/tra-cuu-ve', 'Tra cứu vé']
+        ].forEach(function (nav) { const act = isNavActive(nav[0]); %>
+          <li class="nav-item">
+            <a class="nav-link <%= act ? 'active' : '' %>" <%- act ? 'aria-current="page"' : '' %> href="<%= nav[0] %>"><%= nav[1] %></a>
+          </li>
+        <% }); %>
       </ul>
       <div class="d-flex align-items-lg-center flex-column flex-lg-row gap-2">
         <% if (typeof currentUser !== 'undefined' && currentUser) { %>
@@ -110,8 +127,8 @@
             <i class="bi bi-person-circle me-1 text-brand"></i>
             <strong class="text-dark"><%= currentUser.fullName || currentUser.full_name || currentUser.email %></strong>
           </span>
-          <a class="btn btn-outline-secondary btn-sm rounded-3" href="/auth/profile">Hồ sơ</a>
-          <a class="btn btn-outline-secondary btn-sm rounded-3" href="/auth/booking-history">Lịch sử vé</a>
+          <a class="btn <%= isNavActive('/auth/profile') ? 'btn-brand' : 'btn-outline-secondary' %> btn-sm rounded-3" href="/auth/profile">Hồ sơ</a>
+          <a class="btn <%= isNavActive('/auth/booking-history') ? 'btn-brand' : 'btn-outline-secondary' %> btn-sm rounded-3" href="/auth/booking-history">Lịch sử vé</a>
           <% if (currentUser.role === 'admin' || currentUser.role === 'staff') { %>
             <a class="btn btn-dark btn-sm rounded-3" href="<%= currentUser.role === 'admin' ? '/admin/dashboard' : '/staff/checkin' %>">
               <i class="bi bi-speedometer2 me-1"></i>Quản trị

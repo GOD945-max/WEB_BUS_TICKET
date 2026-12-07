@@ -52,6 +52,11 @@ app.use(
   })
 );
 
+app.use((req, res, next) => {
+  res.locals.currentPath = req.path || '/';
+  next();
+});
+
 app.use(checkAccountActive);
 
 // === NHÓM 1 (TV1): TÀI KHOẢN, XÁC THỰC & BẢO MẬT ===
