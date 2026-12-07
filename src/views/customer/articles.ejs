@@ -1,6 +1,77 @@
-<!-- [TV2 - Nhóm 2] Giao diện Khách hàng xem Tin tức & Khuyến mãi -->
+<!-- [Unified UI - BusTicket Modern Minimalist] Trang Khách hàng xem Tin tức & Khuyến mãi -->
 <%- include('../layouts/customer-header') %>
-<div class="container py-4">
-  <h2 class="h4 text-primary">Tin tức & Khuyến mãi</h2>
+
+<section class="hero py-4 mb-4">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <span class="badge rounded-pill mb-2" style="background-color: #FFF7ED; color: #EA580C; border: 1px solid #FED7AA;">
+          <i class="bi bi-newspaper me-1"></i>Cập nhật từ BusTicket
+        </span>
+        <h1 class="h3 fw-bold mb-1" style="color: #0F172A;"><%= title %></h1>
+        <p class="small mb-0" style="color: #475569;">Thông tin tuyến mới, chương trình ưu đãi vé xe và cẩm nang hành khách.</p>
+      </div>
+      <% if (typeof detail !== 'undefined' && detail) { %>
+        <a href="/tin-tuc" class="btn btn-outline-secondary btn-sm rounded-3">
+          <i class="bi bi-arrow-left me-1"></i>Quay lại danh sách tin
+        </a>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<div class="container pb-5">
+  <% const list = Array.isArray(articles) ? articles : []; %>
+  <% if (!list.length) { %>
+    <div class="card p-5 text-center text-secondary shadow-sm">
+      <i class="bi bi-journal-x fs-1 mb-2"></i>
+      <p class="mb-0">Hiện chưa có bài viết nào được xuất bản.</p>
+    </div>
+  <% } else if (typeof detail !== 'undefined' && detail) { %>
+    <% list.forEach(function (a) { %>
+      <article class="card shadow-sm p-4 p-md-5">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="badge rounded-pill" style="background-color: <%= a.category === 'promotion' ? '#FFF7ED' : '#F1F5F9' %>; color: <%= a.category === 'promotion' ? '#EA580C' : '#334155' %>; border: 1px solid <%= a.category === 'promotion' ? '#FED7AA' : '#CBD5E1' %>;">
+            <%= a.category === 'promotion' ? 'Khuyến mãi' : 'Tin tức' %>
+          </span>
+        </div>
+        <h2 class="h3 fw-bold mb-3" style="color: #0F172A;"><%= a.title %></h2>
+        <% if (a.thumbnail_url) { %>
+          <img src="<%= a.thumbnail_url %>" alt="<%= a.title %>" class="img-fluid rounded-3 mb-4" style="max-height: 380px; object-fit: cover;" />
+        <% } %>
+        <% if (a.summary) { %>
+          <p class="lead fs-6 fw-medium mb-3" style="color: #334155;"><%= a.summary %></p>
+        <% } %>
+        <div style="white-space: pre-wrap; color: #334155; line-height: 1.75;"><%= a.content %></div>
+      </article>
+    <% }); %>
+  <% } else { %>
+    <div class="row g-4">
+      <% list.forEach(function (a) { %>
+        <div class="col-12 col-md-6 col-lg-4">
+          <article class="card h-100 shadow-sm overflow-hidden">
+            <% if (a.thumbnail_url) { %>
+              <img src="<%= a.thumbnail_url %>" alt="<%= a.title %>" class="card-img-top" style="height: 180px; object-fit: cover;" />
+            <% } %>
+            <div class="card-body d-flex flex-column p-4">
+              <div class="mb-2">
+                <span class="badge rounded-pill" style="background-color: <%= a.category === 'promotion' ? '#FFF7ED' : '#F1F5F9' %>; color: <%= a.category === 'promotion' ? '#EA580C' : '#334155' %>; border: 1px solid <%= a.category === 'promotion' ? '#FED7AA' : '#CBD5E1' %>;">
+                  <%= a.category === 'promotion' ? 'Khuyến mãi' : 'Tin tức' %>
+                </span>
+              </div>
+              <h2 class="h6 fw-bold mb-2">
+                <a href="/tin-tuc/<%= encodeURIComponent(a.slug) %>" class="text-decoration-none" style="color: #0F172A;"><%= a.title %></a>
+              </h2>
+              <p class="small text-secondary flex-grow-1 mb-3"><%= a.summary || '' %></p>
+              <a href="/tin-tuc/<%= encodeURIComponent(a.slug) %>" class="btn btn-brand btn-sm align-self-start px-3">
+                Đọc chi tiết <i class="bi bi-arrow-right ms-1"></i>
+              </a>
+            </div>
+          </article>
+        </div>
+      <% }); %>
+    </div>
+  <% } %>
 </div>
+
 <%- include('../layouts/customer-footer') %>
