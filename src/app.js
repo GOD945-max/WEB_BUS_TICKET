@@ -1,4 +1,4 @@
-// [TV2 - Nhóm 2] Khởi tạo Express, cấu hình EJS, Session, Static & Định tuyến 5 Nhóm Full-Stack
+// [TV2 - Nhóm 2 & TV1 - Bảo mật chung] Khởi tạo Express, cấu hình EJS, Session, Security Headers & Định tuyến 5 Nhóm Full-Stack
 require('dotenv').config();
 const path = require('path');
 const express = require('express');
@@ -17,20 +17,38 @@ const { checkAccountActive, requireRole } = require('./middlewares/auth.middlewa
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Ẩn thông tin framework Express (chống fingerprint)
+app.disable('x-powered-by');
+
+// Security Headers chuẩn cho toàn bộ ứng dụng (TV1 - Bảo mật chung)
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
 // Cấu hình View Engine EJS (SSR)
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-// Middlewares
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Middlewares (giới hạn kích thước payload 2MB tránh DoS)
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(
   session({
+    name: 'busticket.sid',
     secret: process.env.SESSION_SECRET || 'bus-ticket-booking-secret-key-2026',
     resave: false,
     saveUninitialized: false,
-    cookie: { maxAge: 1000 * 60 * 60 * 24 },
+    cookie: {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.COOKIE_SECURE === 'true',
+      maxAge: 1000 * 60 * 60 * 24,
+    },
   })
 );
 
@@ -75,15 +93,64 @@ app.get('/api/trips/:id/seats', BookingController.apiGetTripSeats);
 app.use('/', StaffReportController.router);
 app.post('/api/chatbot/ask', ChatbotController.ask);
 
+// === XỬ LÝ LỖI 404 (KHÔNG TÌM THẤY TRANG / API) ===
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({
+      success: false,
+      message: 'API endpoint không tồn tại.',
+    });
+  }
+  return res.status(404).render('errors/error', {
+    title: '404 - Không tìm thấy trang',
+    statusCode: 404,
+    errorTitle: 'Không tìm thấy trang yêu cầu',
+    errorMessage: 'Đường dẫn bạn truy cập không tồn tại hoặc đã bị gỡ bỏ.',
+  });
+});
+
+// === XỬ LÝ LỖI HỆ THỐNG TOÀN CỤC 500 (KHÔNG LỘ STACK TRACE RA TRÌNH DUYỆT) ===
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  console.error('[BUS-TICKET-WEB Error]:', err && err.stack ? err.stack : err);
+  const status = err && Number.isInteger(err.status) && err.status >= 400 && err.status < 600
+    ? err.status
+    : 500;
+
+  if (req.path.startsWith('/api/')) {
+    return res.status(status).json({
+      success: false,
+      message: status === 500 ? 'Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại sau.' : err.message,
+    });
+  }
+
+  return res.status(status).render('errors/error', {
+    title: `${status} - Lỗi hệ thống`,
+    statusCode: status,
+    errorTitle: status === 403 ? 'Không có quyền truy cập' : 'Đã xảy ra lỗi hệ thống',
+    errorMessage:
+      status === 500
+        ? 'Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại sau hoặc quay về trang chủ.'
+        : err.message || 'Yêu cầu không hợp lệ.',
+  });
+});
+
 // Job ngầm 30 giây/lần tự động nhả ghế giữ quá hạn 10 phút (pending -> expired)
-setInterval(async () => {
+const releaseTimer = setInterval(async () => {
   try {
     await BookingModel.releaseExpiredHolds();
   } catch (_) {
     // Bỏ qua lỗi khi DB chưa sẵn sàng
   }
 }, 30000);
+if (typeof releaseTimer.unref === 'function') {
+  releaseTimer.unref();
+}
 
-app.listen(PORT, () => {
-  console.log(`[BUS-TICKET-WEB] Server đang chạy tại http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`[BUS-TICKET-WEB] Server đang chạy tại http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

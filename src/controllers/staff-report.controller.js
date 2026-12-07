@@ -10,7 +10,40 @@
 const express = require('express');
 const ReportModel = require('../models/report.model');
 const mailer = require('../config/mailer');
-const { requireRole, setFlash } = require('../middlewares/auth.middleware');
+const { requireRole, setFlash, escapeHtml } = require('../middlewares/auth.middleware');
+
+/**
+ * Kiểm tra an toàn URL điều hướng từ header `Referer` (chống Open Redirect).
+ * Chỉ cho phép điều hướng về cùng host nội bộ, nếu không hợp lệ thì dùng `fallbackPath`.
+ *
+ * @param {import('express').Request} req
+ * @param {string} [fallbackPath='/admin/bookings']
+ * @returns {string}
+ */
+function getSafeRedirectUrl(req, fallbackPath = '/admin/bookings') {
+  const referer = String(req.get('Referer') || '').trim();
+  if (!referer) return fallbackPath;
+
+  if (referer.startsWith('/') && !referer.startsWith('//')) {
+    return referer;
+  }
+
+  try {
+    const parsed = new URL(referer);
+    const currentHost = String(req.get('host') || '').toLowerCase();
+    if (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      currentHost &&
+      parsed.host.toLowerCase() === currentHost
+    ) {
+      const target = `${parsed.pathname}${parsed.search}`;
+      return target.startsWith('/') && !target.startsWith('//') ? target : fallbackPath;
+    }
+  } catch (_) {
+    // Bỏ qua Referer không đúng định dạng URL
+  }
+  return fallbackPath;
+}
 
 /** Đánh dấu các thực thể Express `app` đã được tự động gắn thêm các route POST/Preview của Nhóm 5 */
 const mountedApps = new WeakSet();
@@ -181,7 +214,7 @@ async function cancelBookingAdmin(req, res) {
   } catch (err) {
     setFlash(req, 'danger', err.message || 'Không thể hủy đơn đặt chỗ.');
   }
-  return res.redirect(req.get('Referer') || '/admin/bookings');
+  return res.redirect(getSafeRedirectUrl(req, '/admin/bookings'));
 }
 
 /**
@@ -206,7 +239,7 @@ async function resendElectronicTicket(req, res) {
   } catch (err) {
     setFlash(req, 'danger', err.message || 'Không gửi được Email vé điện tử.');
   }
-  return res.redirect(req.get('Referer') || '/admin/bookings');
+  return res.redirect(getSafeRedirectUrl(req, '/admin/bookings'));
 }
 
 /**
@@ -222,10 +255,13 @@ async function previewElectronicTicket(req, res, next) {
 
     const { html, booking } = await mailer.renderElectronicTicketHtml(bookingCode, { baseUrl });
 
+    const safeBookingCode = escapeHtml(booking.booking_code);
+    const safePassengerName = escapeHtml(booking.passenger_name);
+
     const toolbarHtml = `
       <div style="background:#0F172A;color:#FFFFFF;padding:10px 20px;font-family:Arial,sans-serif;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:999;">
         <div style="font-size:13px;">
-          <strong>Xem trước Vé điện tử QR:</strong> Mã đơn <span style="color:#FDBA74;font-weight:bold;">#${booking.booking_code}</span> (${booking.passenger_name})
+          <strong>Xem trước Vé điện tử QR:</strong> Mã đơn <span style="color:#FDBA74;font-weight:bold;">#${safeBookingCode}</span> (${safePassengerName})
         </div>
         <div style="display:flex;gap:8px;">
           <button onclick="window.print()" style="background:#EA580C;color:#FFFFFF;border:none;padding:7px 14px;border-radius:6px;font-weight:bold;cursor:pointer;font-size:13px;">
