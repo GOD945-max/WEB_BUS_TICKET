@@ -164,6 +164,62 @@ function renderNotFoundPage(res, title, message) {
   });
 }
 
+/**
+ * Chuyển đổi cấu trúc `seat_map` (`{ floor1: [...], floor2: [...] }`) từ CSDL
+ * thành mảng các tầng chuẩn để EJS vẽ lưới 1 tầng hoặc 2 tầng trực quan.
+ *
+ * @param {object} layout
+ * @returns {Array<{ floor: number, label: string, seats: string[] }>}
+ */
+function buildFloorsArray(layout) {
+  if (!layout) return [];
+  if (Array.isArray(layout.floors) && layout.floors.length > 0) {
+    return layout.floors;
+  }
+  const seatMap = layout.seat_map || {};
+  const floor1 = Array.isArray(seatMap.floor1) ? seatMap.floor1 : [];
+  const floor2 = Array.isArray(seatMap.floor2) ? seatMap.floor2 : [];
+  const floors = [];
+  if (floor1.length > 0) {
+    floors.push({
+      floor: 1,
+      label: floor2.length > 0 ? 'Tầng 1 (Tầng dưới)' : 'Sơ đồ chỗ ngồi',
+      seats: floor1,
+    });
+  }
+  if (floor2.length > 0) {
+    floors.push({
+      floor: 2,
+      label: 'Tầng 2 (Tầng trên)',
+      seats: floor2,
+    });
+  }
+  return floors;
+}
+
+/**
+ * Chuyển đổi danh sách ghế đã giữ / đã bán từ mảng SQL sang map `{ [seatCode]: { status, ... } }`
+ * giúp tra cứu O(1) trên cả EJS và AJAX Polling phía trình duyệt.
+ *
+ * @param {Array<object>|object} occupiedSeats
+ * @returns {Record<string, object>}
+ */
+function occupiedListToMap(occupiedSeats) {
+  if (!occupiedSeats) return {};
+  if (!Array.isArray(occupiedSeats)) return occupiedSeats;
+  const map = {};
+  for (const item of occupiedSeats) {
+    if (item && item.seat_code) {
+      map[String(item.seat_code).toUpperCase()] = {
+        status: item.status,
+        hold_expires_at: item.hold_expires_at || null,
+        remaining_seconds: Number(item.remaining_seconds || 0),
+      };
+    }
+  }
+  return map;
+}
+
 const BookingController = {
   /**
    * GET /dat-ve/:id
@@ -181,7 +237,7 @@ const BookingController = {
       }
 
       const tripData = await BookingModel.getTripForBooking(tripId);
-      if (!tripData) {
+      if (!tripData || !tripData.trip) {
         return renderNotFoundPage(
           res,
           'Không tìm thấy chuyến xe',
@@ -189,14 +245,21 @@ const BookingController = {
         );
       }
 
+      const { trip, layout, pickups, dropoffs, occupiedSeats } = tripData;
+      const layoutWithFloors = {
+        ...layout,
+        floors: buildFloorsArray(layout),
+      };
+      const occupiedMap = occupiedListToMap(occupiedSeats);
+
       return res.render('customer/trip-detail-booking', {
-        title: `Chọn ghế & Đặt vé – ${tripData.route_name}`,
-        trip: tripData,
-        tripId: tripData.id,
-        layout: tripData.layout,
-        pickups: tripData.pickups || [],
-        dropoffs: tripData.dropoffs || [],
-        occupiedSeats: tripData.occupiedSeats || {},
+        title: `Chọn ghế & Đặt vé – ${trip.route_name}`,
+        trip,
+        tripId: trip.id,
+        layout: layoutWithFloors,
+        pickups: pickups || [],
+        dropoffs: dropoffs || [],
+        occupiedSeats: occupiedMap,
         maxSeats: BookingModel.MAX_SEATS_PER_BOOKING,
         holdMinutes: BookingModel.HOLD_MINUTES,
         helpers: viewHelpers,
@@ -221,22 +284,26 @@ const BookingController = {
       }
 
       const tripData = await BookingModel.getTripForBooking(tripId);
-      if (!tripData) {
+      if (!tripData || !tripData.trip) {
         return res.status(404).json({
           success: false,
           message: 'Không tìm thấy chuyến xe yêu cầu.',
         });
       }
 
+      const { trip, occupiedSeats } = tripData;
+      const occupiedMap = occupiedListToMap(occupiedSeats);
+
       return res.json({
         success: true,
-        tripId: tripData.id,
-        status: tripData.status,
-        isBookable: Boolean(tripData.is_bookable),
-        ticketPrice: Number(tripData.ticket_price || 0),
-        totalSeats: tripData.total_seats,
-        availableSeats: tripData.available_seats,
-        occupiedSeats: tripData.occupiedSeats || {},
+        tripId: trip.id,
+        status: trip.status,
+        isBookable: Boolean(trip.is_bookable),
+        ticketPrice: Number(trip.ticket_price || 0),
+        totalSeats: trip.total_seats,
+        availableSeats: trip.available_seats,
+        occupiedSeats: occupiedMap,
+        occupiedList: Array.isArray(occupiedSeats) ? occupiedSeats : [],
         serverTime: new Date().toISOString(),
       });
     } catch (err) {
@@ -318,7 +385,7 @@ const BookingController = {
 
       const result = await BookingModel.createSeatHoldTransaction({
         tripId,
-        seats,
+        seatCodes: seats,
         passengerName,
         passengerPhone,
         passengerEmail,
