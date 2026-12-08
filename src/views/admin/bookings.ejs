@@ -1,2 +1,425 @@
-<!-- [TV5 - Nhóm 5] Giao diện Admin Quản lý Đặt chỗ (Bookings) -->
-<%- include('../layouts/admin-layout') %>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= typeof title !== 'undefined' ? title : 'Quản lý Đặt chỗ' %> | Quản trị BusTicket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <style>
+    body { background-color: #F8FAFC; color: #0F172A; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+    .admin-topbar { background-color: #0F172A; }
+    .brand-accent { color: #FB923C; font-weight: 700; }
+    .kpi-card { border: 1px solid #E2E8F0; border-radius: 14px; background: #FFFFFF; }
+    .filter-card, .table-card { border: 1px solid #E2E8F0; border-radius: 14px; background: #FFFFFF; }
+    .seat-chip {
+      display: inline-block;
+      background-color: #FFF7ED;
+      color: #C2410C;
+      border: 1px solid #FED7AA;
+      font-weight: 600;
+      font-size: 0.78rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin: 1px 2px;
+    }
+    .btn-orange { background-color: #EA580C; color: #FFFFFF; border-color: #EA580C; }
+    .btn-orange:hover { background-color: #C2410C; color: #FFFFFF; border-color: #C2410C; }
+    aside .nav-link[href="/admin/bookings"] {
+      background-color: #FFF7ED;
+      color: #EA580C !important;
+      font-weight: 600;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+<%
+  const STATUS_META = {
+    pending:    { cls: 'bg-warning text-dark', label: 'Chờ thanh toán (10p)' },
+    paid:       { cls: 'bg-success',           label: 'Đã thanh toán' },
+    checked_in: { cls: 'bg-primary',           label: 'Đã soát vé lên xe' },
+    cancelled:  { cls: 'bg-danger',            label: 'Đã hủy' },
+    expired:    { cls: 'bg-secondary',         label: 'Hết hạn giữ ghế' }
+  };
+  const TICKET_STATUS_META = {
+    held:       { cls: 'bg-warning text-dark', label: 'Đang giữ 10p' },
+    paid:       { cls: 'bg-success',           label: 'Đã thanh toán' },
+    checked_in: { cls: 'bg-primary',           label: 'Đã lên xe' },
+    cancelled:  { cls: 'bg-danger',            label: 'Đã hủy' },
+    expired:    { cls: 'bg-secondary',         label: 'Hết hạn' }
+  };
+  const list = Array.isArray(bookings) ? bookings : [];
+  const routeOptions = Array.isArray(routes) ? routes : [];
+  const f = typeof filters !== 'undefined' && filters ? filters : {};
+  const st = typeof stats !== 'undefined' && stats ? stats : { total: 0, paid: 0, checkedIn: 0, pending: 0, cancelled: 0, netRevenue: 0 };
+%>
+
+  <!-- Thanh điều hướng trên cùng -->
+  <nav class="navbar navbar-dark admin-topbar px-3 py-2 shadow-sm">
+    <div class="d-flex align-items-center gap-2">
+      <a class="navbar-brand mb-0 h6" href="/admin/dashboard">
+        <i class="bi bi-bus-front-fill me-1 text-warning"></i>
+        <span class="brand-accent">BusTicket</span> Quản trị Nhà xe
+      </a>
+    </div>
+    <div class="d-flex align-items-center gap-3 small text-light">
+      <% if (typeof currentUser !== 'undefined' && currentUser) { %>
+        <span class="d-none d-sm-inline text-white-50">
+          <i class="bi bi-person-badge me-1"></i><%= currentUser.full_name || currentUser.email %>
+        </span>
+      <% } %>
+      <a class="btn btn-outline-light btn-sm" href="/staff/checkin">
+        <i class="bi bi-qr-code-scan me-1"></i>Cổng Soát vé
+      </a>
+      <a class="text-white text-decoration-none" href="/">
+        <i class="bi bi-box-arrow-up-right me-1"></i>Trang khách hàng
+      </a>
+    </div>
+  </nav>
+
+  <div class="container-fluid">
+    <div class="row">
+      <!-- Sidebar Quản trị chung của nhóm -->
+      <aside class="col-md-3 col-lg-2 p-3 bg-white border-end min-vh-100">
+        <%- include('../layouts/admin-layout', { navigationOnly: true }) %>
+      </aside>
+
+      <!-- Nội dung chính -->
+      <main class="col-md-9 col-lg-10 p-3 p-md-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h1 class="h4 fw-bold mb-1">Quản lý Đặt chỗ &amp; Vé điện tử (Bookings)</h1>
+            <p class="text-secondary small mb-0">
+              Tra cứu toàn bộ đơn đặt vé, xem/in mã QR vé điện tử, gửi lại Email vé và hỗ trợ hủy đơn hoàn tiền.
+            </p>
+          </div>
+          <a href="/admin/bookings" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-clockwise me-1"></i>Làm mới danh sách
+          </a>
+        </div>
+
+        <!-- Thông báo kết quả thao tác -->
+        <% if (typeof successMsg !== 'undefined' && successMsg) { %>
+          <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-1"></i> <%= successMsg %>
+            <% if (typeof etherealPreviewUrl !== 'undefined' && etherealPreviewUrl) { %>
+              <div class="mt-2">
+                <a href="<%= etherealPreviewUrl %>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success fw-semibold">
+                  <i class="bi bi-envelope-open-fill me-1"></i>Mở xem Email Vé điện tử QR trên Ethereal
+                </a>
+              </div>
+            <% } %>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+          </div>
+        <% } %>
+
+        <% if (typeof errorMsg !== 'undefined' && errorMsg) { %>
+          <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i> <%= errorMsg %>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+          </div>
+        <% } %>
+
+        <!-- 4 Thẻ tóm tắt nhanh theo bộ lọc hiện tại -->
+        <div class="row g-3 mb-3">
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card p-3 h-100">
+              <div class="text-secondary small">Tổng đơn hiển thị</div>
+              <div class="fs-4 fw-bold mt-1"><%= st.total %> <span class="fs-6 fw-normal text-muted">đơn</span></div>
+            </div>
+          </div>
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card p-3 h-100">
+              <div class="text-secondary small">Đã thanh toán / Đã lên xe</div>
+              <div class="fs-4 fw-bold text-success mt-1">
+                <%= st.paid %> <span class="text-muted fs-6">/</span> <span class="text-primary"><%= st.checkedIn %></span>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card p-3 h-100">
+              <div class="text-secondary small">Đang giữ chỗ / Đã hủy</div>
+              <div class="fs-4 fw-bold text-warning mt-1">
+                <%= st.pending %> <span class="text-muted fs-6">/</span> <span class="text-danger"><%= st.cancelled %></span>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card p-3 h-100">
+              <div class="text-secondary small">Thực thu (đơn hợp lệ)</div>
+              <div class="fs-5 fw-bold mt-1" style="color: #EA580C;"><%= fmtMoney(st.netRevenue) %></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bộ lọc tìm kiếm -->
+        <form method="GET" action="/admin/bookings" class="filter-card p-3 mb-3 shadow-sm">
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-4 col-lg-3">
+              <label class="form-label small fw-semibold mb-1">Tìm mã đơn / Hành khách / SĐT</label>
+              <input
+                type="text"
+                name="keyword"
+                value="<%= f.keyword || '' %>"
+                class="form-control form-control-sm"
+                placeholder="VD: BT2601, 0912..., Nguyễn Văn..."
+              />
+            </div>
+            <div class="col-12 col-md-4 col-lg-3">
+              <label class="form-label small fw-semibold mb-1">Tuyến hành trình</label>
+              <select name="routeId" class="form-select form-select-sm">
+                <option value="">-- Tất cả tuyến xe --</option>
+                <% routeOptions.forEach(function(r) { %>
+                  <option value="<%= r.id %>" <%= String(f.routeId) === String(r.id) ? 'selected' : '' %>>
+                    <%= r.name %>
+                  </option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+              <label class="form-label small fw-semibold mb-1">Trạng thái đơn</label>
+              <select name="status" class="form-select form-select-sm">
+                <option value="">-- Tất cả --</option>
+                <option value="pending" <%= f.status === 'pending' ? 'selected' : '' %>>Chờ thanh toán (10p)</option>
+                <option value="paid" <%= f.status === 'paid' ? 'selected' : '' %>>Đã thanh toán</option>
+                <option value="checked_in" <%= f.status === 'checked_in' ? 'selected' : '' %>>Đã soát vé lên xe</option>
+                <option value="cancelled" <%= f.status === 'cancelled' ? 'selected' : '' %>>Đã hủy</option>
+                <option value="expired" <%= f.status === 'expired' ? 'selected' : '' %>>Hết hạn giữ ghế</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+              <label class="form-label small fw-semibold mb-1">Ngày khởi hành</label>
+              <input type="date" name="date" value="<%= f.date || '' %>" class="form-control form-control-sm" />
+            </div>
+            <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
+              <button type="submit" class="btn btn-orange btn-sm w-100 fw-semibold">
+                <i class="bi bi-funnel-fill me-1"></i>Lọc đơn
+              </button>
+              <a href="/admin/bookings" class="btn btn-outline-secondary btn-sm" title="Xóa bộ lọc">Xóa</a>
+            </div>
+          </div>
+        </form>
+
+        <!-- Bảng danh sách đơn đặt chỗ -->
+        <div class="table-card shadow-sm overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Mã đặt chỗ</th>
+                  <th>Hành khách</th>
+                  <th>Chuyến &amp; Hành trình</th>
+                  <th>Ghế đặt</th>
+                  <th class="text-end">Tổng tiền</th>
+                  <th>Trạng thái</th>
+                  <th class="text-end">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (list.length === 0) { %>
+                  <tr>
+                    <td colspan="7" class="text-center text-secondary py-5">
+                      <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                      Không tìm thấy đơn đặt chỗ nào khớp điều kiện lọc.
+                    </td>
+                  </tr>
+                <% } %>
+
+                <% list.forEach(function(b) {
+                     const meta = STATUS_META[b.status] || { cls: 'bg-secondary', label: b.status };
+                     const seatArr = b.seat_codes ? String(b.seat_codes).split(',').map(s => s.trim()).filter(Boolean) : [];
+                %>
+                  <tr>
+                    <td>
+                      <div class="fw-bold font-monospace text-dark"><%= b.booking_code %></div>
+                      <div class="text-muted" style="font-size: 0.75rem;">Tạo: <%= fmtDateTime(b.created_at) %></div>
+                    </td>
+                    <td>
+                      <div class="fw-semibold"><%= b.passenger_name %></div>
+                      <div class="small text-secondary"><i class="bi bi-telephone me-1"></i><%= b.passenger_phone %></div>
+                      <div class="small text-muted text-truncate" style="max-width: 190px;"><%= b.passenger_email %></div>
+                    </td>
+                    <td>
+                      <div class="fw-semibold"><%= b.route_name %></div>
+                      <div class="small text-primary">
+                        <i class="bi bi-clock me-1"></i>Khởi hành: <strong><%= fmtDateTime(b.departure_time) %></strong>
+                      </div>
+                      <div class="small text-muted">
+                        Xe: <%= b.license_plate || 'Chưa gán' %><%= b.bus_type ? ' (' + b.bus_type + ')' : '' %>
+                      </div>
+                    </td>
+                    <td>
+                      <% if (seatArr.length > 0) { %>
+                        <% seatArr.forEach(function(sc) { %>
+                          <span class="seat-chip"><%= sc %></span>
+                        <% }); %>
+                      <% } else { %>
+                        <span class="text-muted small"><%= b.seat_count %> ghế</span>
+                      <% } %>
+                    </td>
+                    <td class="text-end">
+                      <div class="fw-bold"><%= fmtMoney(b.total_amount) %></div>
+                      <% if (Number(b.refund_amount) > 0) { %>
+                        <div class="small text-danger">Hoàn: <%= fmtMoney(b.refund_amount) %></div>
+                      <% } %>
+                    </td>
+                    <td>
+                      <span class="badge <%= meta.cls %>"><%= meta.label %></span>
+                    </td>
+                    <td class="text-end text-nowrap">
+                      <!-- Xem chi tiết từng vé ghế trong Modal -->
+                      <button
+                        type="button"
+                        class="btn btn-outline-secondary btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#bookingModal<%= b.id %>"
+                        title="Xem chi tiết từng vé ghế"
+                      >
+                        <i class="bi bi-eye"></i> Chi tiết
+                      </button>
+
+                      <!-- Mở xem & in Vé điện tử QR -->
+                      <a
+                        href="/admin/bookings/<%= encodeURIComponent(b.booking_code) %>/e-ticket"
+                        target="_blank"
+                        class="btn btn-outline-primary btn-sm"
+                        title="Mở xem & in Vé điện tử QR"
+                      >
+                        <i class="bi bi-qr-code"></i> Vé QR
+                      </a>
+
+                      <!-- Gửi lại Email Vé điện tử QR (cho đơn đã thanh toán hoặc đã soát vé) -->
+                      <% if (b.status === 'paid' || b.status === 'checked_in') { %>
+                        <form
+                          method="POST"
+                          action="/admin/bookings/<%= encodeURIComponent(b.booking_code) %>/resend-ticket"
+                          class="d-inline"
+                        >
+                          <button type="submit" class="btn btn-outline-success btn-sm" title="Gửi lại Email Vé điện tử QR">
+                            <i class="bi bi-envelope-paper"></i> Gửi Mail
+                          </button>
+                        </form>
+                      <% } %>
+
+                      <!-- Hủy đơn & Hoàn tiền 100% (cho đơn pending hoặc paid) -->
+                      <% if (b.status === 'pending' || b.status === 'paid') { %>
+                        <form
+                          method="POST"
+                          action="/admin/bookings/<%= encodeURIComponent(b.booking_code) %>/cancel"
+                          class="d-inline"
+                          onsubmit="return confirm('Xác nhận hủy đơn #<%= b.booking_code %>? <%= b.status === 'paid' ? 'Hệ thống sẽ nhả ghế và hoàn tiền 100% cho hành khách.' : 'Hệ thống sẽ hủy giữ chỗ và nhả ghế ngay lập tức.' %>');"
+                        >
+                          <button type="submit" class="btn btn-outline-danger btn-sm" title="Hủy đơn & hoàn tiền">
+                            <i class="bi bi-x-circle"></i> Hủy đơn
+                          </button>
+                        </form>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Danh sách Modal chi tiết từng đơn đặt chỗ -->
+        <% list.forEach(function(b) {
+             const meta = STATUS_META[b.status] || { cls: 'bg-secondary', label: b.status };
+             const tks = Array.isArray(b.tickets) ? b.tickets : [];
+        %>
+          <div class="modal fade" id="bookingModal<%= b.id %>" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+              <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-bottom">
+                  <h5 class="modal-title fw-bold">
+                    Chi tiết Đơn đặt chỗ <span class="text-danger font-monospace">#<%= b.booking_code %></span>
+                  </h5>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                  <div class="row g-3 mb-3 small">
+                    <div class="col-md-6">
+                      <div class="p-3 bg-light rounded-3 h-100">
+                        <div class="text-uppercase text-muted fw-semibold mb-1">Thông tin hành khách</div>
+                        <div>Họ tên: <strong><%= b.passenger_name %></strong></div>
+                        <div>Điện thoại: <strong><%= b.passenger_phone %></strong></div>
+                        <div>Email: <strong><%= b.passenger_email %></strong></div>
+                        <div class="mt-1">Trạng thái đơn: <span class="badge <%= meta.cls %>"><%= meta.label %></span></div>
+                      </div>
+                    </div>
+                    <div class="col-md-6">
+                      <div class="p-3 bg-light rounded-3 h-100">
+                        <div class="text-uppercase text-muted fw-semibold mb-1">Thông tin chuyến xe</div>
+                        <div>Tuyến: <strong><%= b.route_name %></strong></div>
+                        <div>Khởi hành: <strong><%= fmtDateTime(b.departure_time) %></strong></div>
+                        <div> Điểm đón: <strong><%= b.pickup_station_name || b.origin_province %></strong></div>
+                        <div>Điểm trả: <strong><%= b.dropoff_station_name || b.destination_province %></strong></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <h6 class="fw-bold mb-2">Danh sách vé điện tử từng ghế (<%= tks.length %> vé)</h6>
+                  <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                      <thead class="table-light">
+                        <tr>
+                          <th>Mã ghế</th>
+                          <th>Mã vé điện tử</th>
+                          <th class="text-end">Giá vé</th>
+                          <th>Trạng thái vé</th>
+                          <th>Thời gian soát vé</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% if (tks.length === 0) { %>
+                          <tr><td colspan="5" class="text-center text-muted py-3">Chưa có bản ghi vé ghế chi tiết.</td></tr>
+                        <% } %>
+                        <% tks.forEach(function(tk) {
+                             const tkMeta = TICKET_STATUS_META[tk.status] || { cls: 'bg-secondary', label: tk.status };
+                        %>
+                          <tr>
+                            <td class="fw-bold text-danger"><%= tk.seat_code %></td>
+                            <td class="font-monospace"><%= tk.ticket_code %></td>
+                            <td class="text-end"><%= fmtMoney(tk.price) %></td>
+                            <td><span class="badge <%= tkMeta.cls %>"><%= tkMeta.label %></span></td>
+                            <td class="small text-muted"><%= tk.checked_in_at ? fmtDateTime(tk.checked_in_at) : 'Chưa soát vé' %></td>
+                          </tr>
+                        <% }); %>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <% if (b.status === 'paid' || b.status === 'checked_in') { %>
+                    <a
+                      href="/staff/checkin?tripId=<%= b.trip_id %>"
+                      class="btn btn-outline-primary btn-sm"
+                    >
+                      <i class="bi bi-person-check me-1"></i>Mở chuyến trên Cổng Soát vé
+                    </a>
+                  <% } %>
+                  <a
+                    href="/admin/bookings/<%= encodeURIComponent(b.booking_code) %>/e-ticket"
+                    target="_blank"
+                    class="btn btn-orange btn-sm"
+                  >
+                    <i class="bi bi-printer me-1"></i>Xem / In Vé điện tử QR
+                  </a>
+                  <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        <% }); %>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

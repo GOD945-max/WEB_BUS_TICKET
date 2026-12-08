@@ -1,16 +1,88 @@
-<!-- [TV2 - Nhóm 2: Danh mục vận hành và nội dung] Trang tĩnh Câu hỏi thường gặp (FAQ) sử dụng TAILWIND CSS -->
+<!-- [Unified UI - BusTicket Modern Minimalist] Trang tĩnh Câu hỏi thường gặp - FAQ (Bắt buộc dùng Tailwind CSS) -->
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title><%= title %></title>
+  <title><%= typeof title !== 'undefined' ? title + ' | BusTicket' : 'Câu hỏi thường gặp (FAQ) | BusTicket' %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-800">
-  <div class="max-w-4xl mx-auto py-12 px-4">
-    <h1 class="text-3xl font-bold text-blue-900 mb-4">Câu Hỏi Thường Gặp (FAQ)</h1>
-    <p class="text-lg text-slate-600">Giải đáp quy trình giữ ghế 10 phút, thanh toán trực tuyến và nhận vé QR qua Email.</p>
-  </div>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col antialiased">
+  <header class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <a href="/" class="text-xl font-bold tracking-tight text-orange-600 flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-orange-600 text-white text-sm font-bold">BT</span>
+        <span>BusTicket</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-1 text-sm font-medium text-slate-600">
+        <a href="/" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Trang chủ</a>
+        <a href="/tim-chuyen" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Tìm chuyến</a>
+        <a href="/tin-tuc" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Tin tức</a>
+        <a href="/gioi-thieu" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Giới thiệu</a>
+        <a href="/chinh-sach" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Chính sách</a>
+        <a href="/faq" class="px-3 py-2 rounded-lg text-orange-600 bg-orange-50 font-semibold">FAQ</a>
+        <a href="/tra-cuu-ve" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Tra cứu vé</a>
+      </nav>
+      <div class="flex items-center gap-2 text-sm">
+        <a href="/auth/login" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-100 transition">Đăng nhập</a>
+        <a href="/tim-chuyen" class="px-3.5 py-2 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 transition">Đặt vé ngay</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="bg-gradient-to-br from-orange-50 to-orange-100/70 border-b border-orange-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+      <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-white text-orange-600 border border-orange-200 mb-3">
+        Trung tâm hỗ trợ
+      </span>
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight mb-3">Câu hỏi thường gặp (FAQ)</h1>
+      <p class="text-slate-600 max-w-2xl leading-relaxed">
+        Giải đáp nhanh về quy trình chọn ghế, giữ chỗ 10 phút, nhận vé điện tử QR qua Email và soát vé lên xe tại bến.
+      </p>
+    </div>
+  </section>
+
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-10 flex-1 space-y-4">
+    <details open class="group rounded-2xl bg-white border border-slate-200 p-6 shadow-sm">
+      <summary class="flex items-center justify-between cursor-pointer font-bold text-slate-900 list-none">
+        <span>Vé điện tử QR trong Email sử dụng như thế nào khi lên xe?</span>
+        <span class="text-orange-600 font-bold text-lg">+</span>
+      </summary>
+      <p class="text-sm text-slate-600 leading-relaxed mt-3">
+        Mã QR trong Email mặc định chứa mã đặt chỗ (Booking Code) kèm mã QR riêng cho từng ghế. Nhân viên tại bến có thể quét hoặc nhập mã đơn để soát vé cho cả đơn, hoặc nhập mã vé lẻ để soát từng ghế.
+      </p>
+    </details>
+
+    <% (Array.isArray(articles) ? articles : []).forEach(function (a) { %>
+      <details class="group rounded-2xl bg-white border border-slate-200 p-6 shadow-sm">
+        <summary class="flex items-center justify-between cursor-pointer font-bold text-slate-900 list-none">
+          <span><%= a.title %></span>
+          <span class="text-orange-600 font-bold text-lg">+</span>
+        </summary>
+        <p class="whitespace-pre-wrap text-sm text-slate-600 leading-relaxed mt-3"><%= a.content %></p>
+      </details>
+    <% }); %>
+  </main>
+
+  <footer class="bg-slate-900 text-slate-300 border-t-4 border-orange-600 mt-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
+      <div>
+        <span class="font-bold text-orange-400">BusTicket</span> — Hệ thống Đặt vé Xe khách Liên tỉnh.
+      </div>
+      <div class="flex flex-wrap items-center gap-4 text-slate-400">
+        <a href="/gioi-thieu" class="hover:text-white">Giới thiệu</a>
+        <a href="/chinh-sach" class="hover:text-white">Chính sách</a>
+        <a href="/faq" class="hover:text-white">FAQ</a>
+        <a href="/tra-cuu-ve" class="hover:text-white">Tra cứu vé</a>
+      </div>
+    </div>
+  </footer>
+  <script src="/js/ajax-chatbot.js" defer></script>
 </body>
 </html>

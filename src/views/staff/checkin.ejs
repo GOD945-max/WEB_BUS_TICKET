@@ -1,2 +1,411 @@
-<!-- [TV5 - Nhóm 5: Vé điện tử, vận hành, báo cáo và trợ lý ảo] Giao diện Nhân viên soát vé (check-in) hành khách -->
-<%- include('../layouts/admin-layout') %>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= typeof title !== 'undefined' ? title : 'Soát vé tại bến' %> | BusTicket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <style>
+    body { background-color: #F8FAFC; color: #0F172A; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+    .staff-topbar { background-color: #0F172A; }
+    .brand-accent { color: #FB923C; font-weight: 700; }
+    .panel-card { border: 1px solid #E2E8F0; border-radius: 14px; background: #FFFFFF; }
+    .scan-box {
+      background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%);
+      border: 2px solid #FDBA74;
+      border-radius: 14px;
+    }
+    .btn-orange { background-color: #EA580C; color: #FFFFFF; border-color: #EA580C; }
+    .btn-orange:hover { background-color: #C2410C; color: #FFFFFF; border-color: #C2410C; }
+    .seat-badge {
+      display: inline-block;
+      min-width: 46px;
+      text-align: center;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background-color: #FFF7ED;
+      color: #C2410C;
+      border: 1px solid #FED7AA;
+    }
+    .row-just-checked { background-color: #EFF6FF !important; }
+    aside .nav-link[href="/staff/checkin"] {
+      background-color: #FFF7ED;
+      color: #EA580C !important;
+      font-weight: 600;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+<%
+  const user = typeof currentUser !== 'undefined' && currentUser ? currentUser : null;
+  const isAdmin = Boolean(user && String(user.role || '').toLowerCase() === 'admin');
+  const tripList = Array.isArray(trips) ? trips : [];
+  const routeOptions = Array.isArray(routes) ? routes : [];
+  const paxList = Array.isArray(passengers) ? passengers : [];
+  const f = typeof filters !== 'undefined' && filters ? filters : {};
+  const cStats = typeof checkinStats !== 'undefined' && checkinStats
+    ? checkinStats
+    : { waiting: 0, checkedIn: 0, held: 0, totalValid: 0, progressPercent: 0 };
+  const highlightedSeats = typeof lastCheckedSeats !== 'undefined' && lastCheckedSeats
+    ? String(lastCheckedSeats).split(',').map(s => s.trim()).filter(Boolean)
+    : [];
+
+  const TRIP_STATUS_LABELS = {
+    active:    { cls: 'bg-success',   text: 'Đang mở bán / Chuẩn bị xuất bến' },
+    departed:  { cls: 'bg-primary',   text: 'Đã xuất bến' },
+    completed: { cls: 'bg-secondary', text: 'Đã hoàn thành' }
+  };
+%>
+
+  <!-- Thanh điều hướng trên cùng -->
+  <nav class="navbar navbar-dark staff-topbar px-3 py-2 shadow-sm">
+    <div class="d-flex align-items-center gap-2">
+      <a class="navbar-brand mb-0 h6" href="<%= isAdmin ? '/admin/dashboard' : '/staff/checkin' %>">
+        <i class="bi bi-qr-code-scan me-1 text-warning"></i>
+        <span class="brand-accent">BusTicket</span> Cổng Soát Vé Tại Bến
+      </a>
+    </div>
+    <div class="d-flex align-items-center gap-3 small text-light">
+      <% if (user) { %>
+        <span>
+          <i class="bi bi-person-check-fill text-success me-1"></i>
+          Ca trực: <strong><%= user.full_name || user.email %></strong>
+          (<span class="text-warning text-uppercase"><%= user.role %></span>)
+        </span>
+      <% } %>
+      <a class="text-white text-decoration-none" href="/">
+        <i class="bi bi-house-door me-1"></i>Trang chủ
+      </a>
+    </div>
+  </nav>
+
+  <div class="container-fluid">
+    <div class="row">
+      <!-- Sidebar phân theo vai trò: Admin thấy toàn bộ menu Quản trị, Staff thấy menu Vận hành bến -->
+      <aside class="col-md-3 col-lg-2 p-3 bg-white border-end min-vh-100">
+        <% if (isAdmin) { %>
+          <%- include('../layouts/admin-layout', { navigationOnly: true }) %>
+        <% } else { %>
+          <div class="small text-uppercase text-muted fw-bold mb-2 px-2">Nghiệp vụ nhà xe</div>
+          <nav class="nav flex-column gap-1 mb-3">
+            <a class="nav-link active" href="/staff/checkin">
+              <i class="bi bi-qr-code-scan me-2"></i>Soát vé lên xe
+            </a>
+            <a class="nav-link text-dark" href="/tra-cuu-ve">
+              <i class="bi bi-search me-2"></i>Tra cứu vé khách
+            </a>
+            <a class="nav-link text-dark" href="/">
+              <i class="bi bi-bus-front me-2"></i>Lịch chạy ngoài bến
+            </a>
+          </nav>
+          <hr />
+          <form action="/auth/logout" method="POST" class="px-2">
+            <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+              <i class="bi bi-box-arrow-right me-1"></i>Đăng xuất ca trực
+            </button>
+          </form>
+        <% } %>
+      </aside>
+
+      <!-- Khu vực làm việc chính -->
+      <main class="col-md-9 col-lg-10 p-3 p-md-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h1 class="h4 fw-bold mb-1">Nhân viên Soát vé &amp; Điểm danh Hành khách (Check-in)</h1>
+            <p class="text-secondary small mb-0">
+              Nhập/quét nhanh Mã vé điện tử hoặc chọn chuyến xe bên dưới để bấm <strong>Check-in lên xe</strong> cho từng hành khách.
+            </p>
+          </div>
+          <% if (selectedTripId) { %>
+            <a href="/staff/checkin?tripId=<%= selectedTripId %>" class="btn btn-outline-secondary btn-sm">
+              <i class="bi bi-arrow-clockwise me-1"></i>Tải lại danh sách ghế
+            </a>
+          <% } %>
+        </div>
+
+        <!-- Thông báo kết quả Soát vé -->
+        <% if (typeof successMsg !== 'undefined' && successMsg) { %>
+          <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-1"></i> <strong><%= successMsg %></strong>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+          </div>
+        <% } %>
+
+        <% if (typeof errorMsg !== 'undefined' && errorMsg) { %>
+          <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-exclamation-octagon-fill me-1"></i> <strong><%= errorMsg %></strong>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+          </div>
+        <% } %>
+
+        <!-- KHỐI 1: Ô QUÉT / NHẬP NHANH MÃ VÉ HOẶC MÃ ĐẶT CHỖ -->
+        <div class="scan-box p-3 p-md-4 mb-3 shadow-sm">
+          <form method="POST" action="/staff/checkin" class="row g-2 align-items-center">
+            <% if (selectedTripId) { %>
+              <input type="hidden" name="tripId" value="<%= selectedTripId %>" />
+            <% } %>
+            <div class="col-12 col-lg-8">
+              <label for="quickCodeInput" class="form-label fw-bold mb-1" style="color: #9A3412;">
+                <i class="bi bi-upc-scan me-1"></i>Quét QR hoặc nhập nhanh Mã vé điện tử / Mã đặt chỗ
+              </label>
+              <input
+                id="quickCodeInput"
+                type="text"
+                name="code"
+                required
+                autofocus
+                class="form-control form-control-lg font-monospace"
+                placeholder="Nhập mã vé lẻ (VD: TK-BT2601-A01) hoặc mã đặt chỗ (VD: BT2601)..."
+              />
+            </div>
+            <div class="col-12 col-lg-4 d-grid align-self-end">
+              <button type="submit" class="btn btn-orange btn-lg fw-bold">
+                <i class="bi bi-check2-circle me-1"></i>Soát vé ngay (Check-in)
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- KHỐI 2: LỌC & CHỌN CHUYẾN XE XUẤT BẾN -->
+        <form method="GET" action="/staff/checkin" class="panel-card p-3 mb-3 shadow-sm">
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-4 col-lg-3">
+              <label class="form-label small fw-semibold mb-1">Lọc theo tuyến xe</label>
+              <select name="routeId" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">-- Tất cả tuyến --</option>
+                <% routeOptions.forEach(function(r) { %>
+                  <option value="<%= r.id %>" <%= String(f.routeId) === String(r.id) ? 'selected' : '' %>>
+                    <%= r.name %>
+                  </option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
+              <label class="form-label small fw-semibold mb-1">Ngày xuất bến</label>
+              <input
+                type="date"
+                name="date"
+                value="<%= f.date || '' %>"
+                class="form-control form-control-sm"
+                onchange="this.form.submit()"
+              />
+            </div>
+            <div class="col-12 col-md-5 col-lg-5">
+              <label class="form-label small fw-semibold mb-1">Chọn chuyến xe cần soát vé</label>
+              <select name="tripId" class="form-select form-select-sm fw-semibold" onchange="this.form.submit()">
+                <% if (tripList.length === 0) { %>
+                  <option value="">-- Không có chuyến xe phù hợp --</option>
+                <% } %>
+                <% tripList.forEach(function(t) { %>
+                  <option value="<%= t.id %>" <%= Number(selectedTripId) === Number(t.id) ? 'selected' : '' %>>
+                    #<%= t.id %> | <%= t.route_name %> | <%= fmtDateTime(t.departure_time) %> | Xe <%= t.license_plate || 'Chưa gán' %> (Chờ soát: <%= t.paid_tickets_count %>, Đã lên: <%= t.checked_in_count %>)
+                  </option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="col-6 col-md-12 col-lg-2 d-flex gap-2">
+              <button type="submit" class="btn btn-primary btn-sm w-100">Xem chuyến</button>
+              <a href="/staff/checkin" class="btn btn-outline-secondary btn-sm">Mặc định</a>
+            </div>
+          </div>
+        </form>
+
+        <!-- KHỐI 3: THÔNG TIN CHUYẾN ĐANG CHỌN & TIẾN ĐỘ LÊN XE -->
+        <% if (selectedTrip) {
+             const tripSt = TRIP_STATUS_LABELS[selectedTrip.status] || { cls: 'bg-secondary', text: selectedTrip.status };
+        %>
+          <div class="panel-card p-3 mb-3 shadow-sm">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-2">
+              <div>
+                <span class="badge <%= tripSt.cls %> mb-1"><%= tripSt.text %></span>
+                <h2 class="h5 fw-bold mb-0">
+                  Chuyến #<%= selectedTrip.id %>: <%= selectedTrip.route_name %>
+                </h2>
+                <div class="small text-secondary mt-1">
+                  <span class="me-3"><i class="bi bi-clock me-1"></i>Giờ khởi hành: <strong><%= fmtDateTime(selectedTrip.departure_time) %></strong></span>
+                  <span class="me-3"><i class="bi bi-truck-front me-1"></i>Biển số: <strong><%= selectedTrip.license_plate || 'Chưa gán' %></strong> (<%= selectedTrip.bus_type || 'Tiêu chuẩn' %>)</span>
+                  <span><i class="bi bi-grid-3x3-gap me-1"></i>Sức chứa: <strong><%= selectedTrip.total_seats %> ghế</strong></span>
+                </div>
+              </div>
+
+              <div class="d-flex flex-wrap gap-2">
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                  Chờ soát vé (paid): <strong><%= cStats.waiting %></strong>
+                </span>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+                  Đã lên xe (checked_in): <strong><%= cStats.checkedIn %></strong>
+                </span>
+                <% if (cStats.held > 0) { %>
+                  <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-3 py-2">
+                    Đang giữ chỗ 10p: <strong><%= cStats.held %></strong>
+                  </span>
+                <% } %>
+              </div>
+            </div>
+
+            <!-- Thanh tiến độ điểm danh khách lên xe -->
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>Tiến độ hành khách đã soát vé lên xe</span>
+              <strong><%= cStats.checkedIn %> / <%= cStats.totalValid %> khách hợp lệ (<%= cStats.progressPercent %>%)</strong>
+            </div>
+            <div class="progress" style="height: 10px;">
+              <div
+                class="progress-bar bg-primary"
+                role="progressbar"
+                style="width: <%= cStats.progressPercent %>%;"
+                aria-valuenow="<%= cStats.progressPercent %>"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              ></div>
+            </div>
+          </div>
+
+          <!-- KHỐI 4: BẢNG DANH SÁCH HÀNH KHÁCH TRÊN CHUYẾN -->
+          <div class="panel-card shadow-sm overflow-hidden">
+            <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <h3 class="h6 fw-bold mb-0">
+                <i class="bi bi-people-fill me-1 text-primary"></i>
+                Danh sách Hành khách &amp; Ghế trên Chuyến #<%= selectedTrip.id %> (<%= paxList.length %> vé)
+              </h3>
+              <form method="GET" action="/staff/checkin" class="d-flex gap-2">
+                <input type="hidden" name="tripId" value="<%= selectedTrip.id %>" />
+                <% if (f.routeId) { %><input type="hidden" name="routeId" value="<%= f.routeId %>" /><% } %>
+                <% if (f.date) { %><input type="hidden" name="date" value="<%= f.date %>" /><% } %>
+                <input
+                  type="text"
+                  name="q"
+                  value="<%= f.q || '' %>"
+                  class="form-control form-control-sm"
+                  placeholder="Tìm ghế, tên, SĐT..."
+                />
+                <button type="submit" class="btn btn-outline-secondary btn-sm">Tìm</button>
+              </form>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Mã ghế</th>
+                    <th>Mã vé / Mã đặt chỗ</th>
+                    <th>Hành khách &amp; SĐT</th>
+                    <th>Điểm đón / Điểm trả</th>
+                    <th>Trạng thái vé</th>
+                    <th class="text-end">Thao tác soát vé</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% if (paxList.length === 0) { %>
+                    <tr>
+                      <td colspan="6" class="text-center text-secondary py-5">
+                        <i class="bi bi-person-slash fs-2 d-block mb-2"></i>
+                        Chuyến xe này hiện chưa có hành khách đặt vé hoặc không khớp từ khóa tìm kiếm.
+                      </td>
+                    </tr>
+                  <% } %>
+
+                  <% paxList.forEach(function(p) {
+                       const isJustChecked = highlightedSeats.includes(p.seat_code);
+                  %>
+                    <tr class="<%= isJustChecked ? 'row-just-checked' : '' %>">
+                      <td>
+                        <span class="seat-badge"><%= p.seat_code %></span>
+                      </td>
+                      <td>
+                        <div class="fw-bold font-monospace"><%= p.ticket_code %></div>
+                        <div class="small text-muted">
+                          Đơn: <span class="font-monospace fw-semibold">#<%= p.booking_code %></span>
+                        </div>
+                      </td>
+                      <td>
+                        <div class="fw-semibold"><%= p.passenger_name %></div>
+                        <div class="small text-secondary">
+                          <i class="bi bi-telephone me-1"></i><%= p.passenger_phone %>
+                        </div>
+                      </td>
+                      <td>
+                        <div class="small">
+                          <i class="bi bi-geo-alt-fill text-success me-1"></i>Đón: <strong><%= p.pickup_station_name || selectedTrip.origin_province %></strong>
+                        </div>
+                        <div class="small text-muted">
+                          <i class="bi bi-flag-fill text-danger me-1"></i>Trả: <%= p.dropoff_station_name || selectedTrip.destination_province %>
+                        </div>
+                      </td>
+                      <td>
+                        <% if (p.ticket_status === 'paid') { %>
+                          <span class="badge bg-success">
+                            <i class="bi bi-check-circle me-1"></i>Đã thanh toán (Chờ lên xe)
+                          </span>
+                        <% } else if (p.ticket_status === 'checked_in') { %>
+                          <span class="badge bg-primary">
+                            <i class="bi bi-person-check-fill me-1"></i>Đã lên xe (Checked-in)
+                          </span>
+                          <div class="small text-primary mt-1">
+                            Lúc: <strong><%= fmtDateTime(p.checked_in_at) %></strong>
+                          </div>
+                          <% if (p.checked_in_by_name) { %>
+                            <div class="text-muted" style="font-size: 0.75rem;">
+                              NV soát: <%= p.checked_in_by_name %>
+                            </div>
+                          <% } %>
+                        <% } else { %>
+                          <span class="badge bg-warning text-dark">
+                            <i class="bi bi-hourglass-split me-1"></i>Đang giữ ghế (Chưa thanh toán)
+                          </span>
+                        <% } %>
+                      </td>
+                      <td class="text-end text-nowrap">
+                        <a
+                          href="/staff/bookings/<%= encodeURIComponent(p.booking_code) %>/e-ticket"
+                          target="_blank"
+                          class="btn btn-outline-secondary btn-sm me-1"
+                          title="Xem phôi Vé điện tử QR"
+                        >
+                          <i class="bi bi-qr-code"></i>
+                        </a>
+
+                        <% if (p.ticket_status === 'paid') { %>
+                          <form method="POST" action="/staff/checkin" class="d-inline">
+                            <input type="hidden" name="code" value="<%= p.ticket_code %>" />
+                            <input type="hidden" name="tripId" value="<%= selectedTrip.id %>" />
+                            <input type="hidden" name="enforceTrip" value="1" />
+                            <button type="submit" class="btn btn-success btn-sm fw-semibold">
+                              <i class="bi bi-box-arrow-in-right me-1"></i>Check-in lên xe
+                            </button>
+                          </form>
+                        <% } else if (p.ticket_status === 'checked_in') { %>
+                          <button type="button" class="btn btn-outline-primary btn-sm" disabled>
+                            <i class="bi bi-check2-all me-1"></i>Đã soát vé
+                          </button>
+                        <% } else { %>
+                          <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                            Chưa thanh toán
+                          </button>
+                        <% } %>
+                      </td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        <% } else { %>
+          <div class="panel-card p-5 text-center text-secondary shadow-sm">
+            <i class="bi bi-bus-front fs-1 d-block mb-2"></i>
+            Hiện chưa có chuyến xe nào khớp bộ lọc để thực hiện soát vé.
+          </div>
+        <% } %>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
