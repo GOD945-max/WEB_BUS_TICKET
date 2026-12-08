@@ -289,7 +289,7 @@
                 </div>
               </div>
               <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill text-bg-light border text-secondary fw-medium px-2.5 py-2 d-inline-flex align-items-center gap-2" id="seatLiveIndicator">
+                <span class="badge rounded-pill text-bg-light border text-secondary fw-medium px-3 py-2 d-inline-flex align-items-center gap-2" id="seatLiveIndicator">
                   <span class="live-pulse-dot"></span>
                   <span>Cập nhật AJAX 4s/lần</span>
                 </span>
@@ -300,20 +300,20 @@
             </div>
 
             <!-- Chú thích 4 trạng thái ghế -->
-            <div class="d-flex flex-wrap align-items-center gap-3 p-2.5 rounded-3 bg-light border mb-3 small">
-              <span class="d-inline-flex align-items-center gap-1.5">
+            <div class="d-flex flex-wrap align-items-center gap-3 p-3 rounded-3 bg-light border mb-3 small">
+              <span class="d-inline-flex align-items-center gap-2">
                 <span class="seat-legend-swatch bg-white border border-secondary-subtle"></span>
                 <span>Trống</span>
               </span>
-              <span class="d-inline-flex align-items-center gap-1.5">
+              <span class="d-inline-flex align-items-center gap-2">
                 <span class="seat-legend-swatch" style="background: #EA580C; border: 1px solid #C2410C;"></span>
                 <span>Đang chọn</span>
               </span>
-              <span class="d-inline-flex align-items-center gap-1.5">
+              <span class="d-inline-flex align-items-center gap-2">
                 <span class="seat-legend-swatch" style="background: #FEF3C7; border: 1px solid #F59E0B;"></span>
                 <span>Đang giữ (10p)</span>
               </span>
-              <span class="d-inline-flex align-items-center gap-1.5">
+              <span class="d-inline-flex align-items-center gap-2">
                 <span class="seat-legend-swatch" style="background: #E2E8F0; border: 1px solid #CBD5E1;"></span>
                 <span>Đã bán</span>
               </span>
@@ -426,7 +426,7 @@
             </div>
 
             <% if (!user) { %>
-              <div class="p-2.5 rounded-3 mb-3 small" style="background: #FFF7ED; border: 1px solid #FED7AA; color: #9A3412;">
+              <div class="p-3 rounded-3 mb-3 small" style="background: #FFF7ED; border: 1px solid #FED7AA; color: #9A3412;">
                 <i class="bi bi-info-circle-fill me-1"></i>
                 Bạn có thể đặt vé trực tiếp <strong>không cần đăng nhập</strong> (nhận mã QR qua email), hoặc
                 <a href="/auth/login" class="fw-semibold text-brand text-decoration-underline">đăng nhập</a> để quản lý lịch sử vé.
@@ -441,7 +441,7 @@
                   Bỏ chọn tất cả
                 </button>
               </div>
-              <div id="selectedSeatsList" class="d-flex flex-wrap gap-1.5 mb-2">
+              <div id="selectedSeatsList" class="d-flex flex-wrap gap-2 mb-2">
                 <span class="small text-secondary fst-italic">Chưa chọn ghế nào — nhấn vào ô màu trắng trên sơ đồ.</span>
               </div>
               <div class="d-flex align-items-center justify-content-between pt-2 border-top">
@@ -452,7 +452,7 @@
 
             <form id="seatBookingForm" novalidate>
               <!-- Điểm đón & Điểm trả -->
-              <div class="row g-2.5 mb-3">
+              <div class="row g-3 mb-3">
                 <div class="col-12">
                   <label for="pickupStopId" class="form-label small fw-semibold mb-1">
                     <i class="bi bi-geo-alt-fill text-success me-1"></i>Điểm đón khách <span class="text-danger">*</span>
@@ -489,7 +489,7 @@
               </div>
 
               <!-- Thông tin hành khách -->
-              <div class="mb-2.5">
+              <div class="mb-3">
                 <label for="passengerName" class="form-label small fw-semibold mb-1">
                   Họ và tên hành khách <span class="text-danger">*</span>
                 </label>
@@ -505,7 +505,7 @@
                 />
               </div>
 
-              <div class="row g-2.5 mb-3">
+              <div class="row g-3 mb-3">
                 <div class="col-sm-6">
                   <label for="passengerPhone" class="form-label small fw-semibold mb-1">
                     Số điện thoại <span class="text-danger">*</span>
@@ -543,13 +543,13 @@
               <button
                 type="submit"
                 id="btnSubmitHold"
-                class="btn btn-brand w-100 py-2.5 fs-6 shadow-sm"
+                class="btn btn-brand w-100 py-2 fs-6 shadow-sm"
                 <%= !isBookable ? 'disabled' : '' %>
               >
                 <i class="bi bi-lock-fill me-1"></i>Tiếp tục &amp; Giữ ghế <%= safeHoldMinutes %> phút
               </button>
 
-              <p class="small text-secondary text-center mt-2.5 mb-0">
+              <p class="small text-secondary text-center mt-3 mb-0">
                 <i class="bi bi-clock-history me-1"></i>
                 Sau khi giữ ghế, bạn có <strong><%= safeHoldMinutes %> phút</strong> hoàn tất thanh toán. Hủy vé trước 24h hoàn 100%.
               </p>

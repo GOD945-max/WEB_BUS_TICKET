@@ -34,7 +34,7 @@
 
       <div class="col-lg-9">
         <div class="card shadow-sm border-0 p-3 p-md-4">
-          <form action="/tra-cuu-ve" method="GET" class="row g-2.5 align-items-end" id="lookupTicketForm">
+          <form action="/tra-cuu-ve" method="GET" class="row g-3 align-items-end" id="lookupTicketForm">
             <div class="col-md-5">
               <label for="lookupBookingCode" class="form-label small fw-semibold mb-1">
                 Mã đặt chỗ <span class="text-danger">*</span>
@@ -110,9 +110,9 @@
       <% if (b) { %>
         <div class="card shadow-sm border overflow-hidden mb-4">
           <div class="card-header bg-white py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom">
-            <div class="d-flex align-items-center gap-2.5">
+            <div class="d-flex align-items-center gap-2">
               <span class="fw-bold fs-5 font-monospace text-brand"><%= b.booking_code %></span>
-              <span class="badge <%= statusInfo.badgeClass %> px-2.5 py-2">
+              <span class="badge <%= statusInfo.badgeClass %> px-3 py-2">
                 <i class="bi <%= statusInfo.icon %> me-1"></i><%= statusInfo.label %>
               </span>
             </div>
@@ -136,7 +136,7 @@
                       <i class="bi bi-bus-front me-1 text-brand"></i><%= h.busTypeLabel(b.bus_type) %> &middot; <%= b.license_plate %>
                     </span>
                   </div>
-                  <div class="row g-2.5 small mt-1">
+                  <div class="row g-3 small mt-1">
                     <div class="col-sm-6">
                       <div class="text-secondary">Giờ khởi hành</div>
                       <div class="fw-bold text-dark"><%= h.fmtDateTime(b.departure_time) %></div>
@@ -163,7 +163,7 @@
                 </div>
 
                 <!-- Thông tin hành khách -->
-                <div class="row g-2.5 small mb-3 px-1">
+                <div class="row g-3 small mb-3 px-1">
                   <div class="col-sm-4">
                     <div class="text-secondary">Hành khách</div>
                     <div class="fw-semibold text-dark"><%= b.passenger_name %></div>
@@ -193,10 +193,10 @@
                     <tbody>
                       <% (b.tickets || []).forEach(function (tk) { const tkSt = h.ticketStatusInfo(tk.status); %>
                         <tr>
-                          <td class="font-monospace fw-semibold"><%= tk.ticket_code %></td>
+                          <td class="font-monospace fw-semibold text-nowrap"><%= tk.ticket_code %></td>
                           <td><span class="badge text-bg-light border text-dark"><%= tk.seat_code %></span></td>
-                          <td class="text-end"><%= h.fmtMoney(tk.price) %></td>
-                          <td class="text-end"><span class="badge <%= tkSt.badgeClass %>"><%= tkSt.label %></span></td>
+                          <td class="text-end text-nowrap"><%= h.fmtMoney(tk.price) %></td>
+                          <td class="text-end text-nowrap"><span class="badge <%= tkSt.badgeClass %>"><%= tkSt.label %></span></td>
                         </tr>
                       <% }); %>
                     </tbody>
@@ -215,14 +215,14 @@
                 <% } %>
 
                 <div class="p-3 rounded-3 bg-light border mb-3 small">
-                  <div class="d-flex justify-content-between mb-1.5">
+                  <div class="d-flex justify-content-between mb-2">
                     <span class="text-secondary">Tổng giá trị đơn</span>
-                    <strong class="text-brand fs-6"><%= h.fmtMoney(b.total_amount) %></strong>
+                    <strong class="text-brand fs-6 text-nowrap"><%= h.fmtMoney(b.total_amount) %></strong>
                   </div>
                   <% if (Number(b.refund_amount || 0) > 0) { %>
                     <div class="d-flex justify-content-between text-success">
                       <span>Đã hoàn tiền (100%)</span>
-                      <strong><%= h.fmtMoney(b.refund_amount) %></strong>
+                      <strong class="text-nowrap"><%= h.fmtMoney(b.refund_amount) %></strong>
                     </div>
                   <% } %>
                 </div>
@@ -235,11 +235,11 @@
 
                 <!-- Khu vực Hủy vé trực tuyến -->
                 <div class="p-3 rounded-3 border" style="background: #FFFFFF;">
-                  <div class="fw-semibold small mb-1.5">
+                  <div class="fw-semibold small mb-2">
                     <i class="bi bi-shield-exclamation text-brand me-1"></i>Chính sách hủy vé trực tuyến
                   </div>
                   <% if (b.can_cancel) { %>
-                    <p class="small text-secondary mb-2.5">
+                    <p class="small text-secondary mb-3">
                       <% if (b.status === 'pending') { %>
                         Đơn đang ở trạng thái <strong>giữ chỗ 10 phút</strong>. Bạn có thể hủy ngay để nhả ghế.
                       <% } else { %>
