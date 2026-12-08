@@ -1,6 +1,309 @@
-<!-- [TV4 - Nhóm 4: Đặt vé, chọn ghế và thanh toán] Giao diện Tra cứu & Hủy vé bằng mã đặt chỗ -->
+<%# [TV4 - Nhóm 4: Đặt vé, chọn ghế và thanh toán] Tra cứu & Hủy vé trực tuyến theo booking_code (Guest Checkout & Customer) %>
 <%- include('../layouts/customer-header') %>
+
+<%
+  const b = (typeof booking !== 'undefined' && booking) ? booking : null;
+  const isSearched = Boolean(typeof searched !== 'undefined' && searched);
+  const safeLookupError = (typeof lookupError !== 'undefined' && lookupError) ? lookupError : null;
+  const safeQr = (typeof qrDataUrl !== 'undefined' && qrDataUrl) ? qrDataUrl : null;
+  const safeQuery = (typeof query !== 'undefined' && query) ? query : { bookingCode: '', phone: '' };
+  const h = (typeof helpers !== 'undefined' && helpers) ? helpers : {
+    fmtMoney: (v) => Number(v || 0).toLocaleString('vi-VN') + ' đ',
+    fmtDateTime: (v) => v ? new Date(v).toLocaleString('vi-VN') : '--',
+    fmtTime: (v) => v ? new Date(v).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '--:--',
+    fmtDate: (v) => v ? new Date(v).toLocaleDateString('vi-VN') : '--',
+    busTypeLabel: (v) => v || 'Xe khách liên tỉnh',
+    bookingStatusInfo: (st) => ({ label: st || '--', badgeClass: 'text-bg-secondary', icon: 'bi-info-circle' }),
+    ticketStatusInfo: (st) => ({ label: st || '--', badgeClass: 'text-bg-secondary' }),
+  };
+  const statusInfo = b ? h.bookingStatusInfo(b.status) : null;
+%>
+
+<section class="hero py-4 py-md-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-9 text-center mb-4">
+        <span class="badge rounded-pill px-3 py-2 mb-2" style="background: #FFFFFF; color: #EA580C; border: 1px solid #FDBA74;">
+          <i class="bi bi-qr-code-scan me-1"></i>Tra cứu &amp; Hủy vé trực tuyến không cần đăng nhập
+        </span>
+        <h1 class="h3 fw-bold mb-2">Tra cứu thông tin vé &amp; Hủy vé</h1>
+        <p class="text-secondary mb-0">
+          Nhập <strong>Mã đặt chỗ</strong> (ví dụ: <code>BT1001</code>) để xem lại vé điện tử QR, tiếp tục thanh toán hoặc hủy vé theo chính sách trước giờ khởi hành &ge; 24 giờ.
+        </p>
+      </div>
+
+      <div class="col-lg-9">
+        <div class="card shadow-sm border-0 p-3 p-md-4">
+          <form action="/tra-cuu-ve" method="GET" class="row g-3 align-items-end" id="lookupTicketForm">
+            <div class="col-md-5">
+              <label for="lookupBookingCode" class="form-label small fw-semibold mb-1">
+                Mã đặt chỗ <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text bg-white border-end-0 text-brand"><i class="bi bi-ticket-perforated-fill"></i></span>
+                <input
+                  type="text"
+                  id="lookupBookingCode"
+                  name="bookingCode"
+                  class="form-control border-start-0 text-uppercase fw-semibold"
+                  placeholder="Ví dụ: BT1001"
+                  value="<%= safeQuery.bookingCode || '' %>"
+                  maxlength="20"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="col-md-4">
+              <label for="lookupPhone" class="form-label small fw-semibold mb-1">
+                Số điện thoại <span class="text-secondary fw-normal">(tùy chọn xác thực)</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text bg-white border-end-0 text-secondary"><i class="bi bi-telephone"></i></span>
+                <input
+                  type="tel"
+                  id="lookupPhone"
+                  name="phone"
+                  class="form-control border-start-0"
+                  placeholder="0901234567"
+                  value="<%= safeQuery.phone || '' %>"
+                  maxlength="15"
+                />
+              </div>
+            </div>
+
+            <div class="col-md-3">
+              <button type="submit" class="btn btn-brand w-100 py-2">
+                <i class="bi bi-search me-1"></i>Tra cứu ngay
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <div class="container py-4">
-  <h2 class="h4 text-primary">Tra cứu & Hủy vé trực tuyến</h2>
+  <div class="row justify-content-center">
+    <div class="col-lg-10">
+      <% if (typeof successMsg !== 'undefined' && successMsg) { %>
+        <div class="alert alert-success d-flex align-items-center gap-2 rounded-3 mb-4" role="alert">
+          <i class="bi bi-check-circle-fill fs-5"></i>
+          <div><%= successMsg %></div>
+        </div>
+      <% } %>
+      <% if (typeof errorMsg !== 'undefined' && errorMsg) { %>
+        <div class="alert alert-danger d-flex align-items-center gap-2 rounded-3 mb-4" role="alert">
+          <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+          <div><%= errorMsg %></div>
+        </div>
+      <% } %>
+
+      <% if (safeLookupError) { %>
+        <div class="alert alert-warning d-flex align-items-center gap-2 rounded-3 mb-4" role="alert">
+          <i class="bi bi-search fs-5"></i>
+          <div><%= safeLookupError %></div>
+        </div>
+      <% } %>
+
+      <% if (b) { %>
+        <div class="card shadow-sm border overflow-hidden mb-4">
+          <div class="card-header bg-white py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom">
+            <div class="d-flex align-items-center gap-2">
+              <span class="fw-bold fs-5 font-monospace text-brand"><%= b.booking_code %></span>
+              <span class="badge <%= statusInfo.badgeClass %> px-3 py-2">
+                <i class="bi <%= statusInfo.icon %> me-1"></i><%= statusInfo.label %>
+              </span>
+            </div>
+            <div class="small text-secondary">
+              <i class="bi bi-clock me-1"></i>Đặt lúc: <%= h.fmtDateTime(b.created_at) %>
+            </div>
+          </div>
+
+          <div class="card-body p-4">
+            <div class="row g-4">
+              <!-- CỘT TRÁI: THÔNG TIN CHUYẾN, ĐIỂM ĐÓN/TRẢ & DANH SÁCH VÉ -->
+              <div class="col-lg-8">
+                <div class="p-3 rounded-3 bg-light border mb-3">
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <h2 class="h5 fw-bold mb-0">
+                      <%= b.origin_province %>
+                      <i class="bi bi-arrow-right text-brand mx-1"></i>
+                      <%= b.destination_province %>
+                    </h2>
+                    <span class="badge text-bg-light border text-dark">
+                      <i class="bi bi-bus-front me-1 text-brand"></i><%= h.busTypeLabel(b.bus_type) %> &middot; <%= b.license_plate %>
+                    </span>
+                  </div>
+                  <div class="row g-3 small mt-1">
+                    <div class="col-sm-6">
+                      <div class="text-secondary">Giờ khởi hành</div>
+                      <div class="fw-bold text-dark"><%= h.fmtDateTime(b.departure_time) %></div>
+                    </div>
+                    <div class="col-sm-6">
+                      <div class="text-secondary">Dự kiến đến</div>
+                      <div class="fw-semibold text-dark"><%= h.fmtDateTime(b.arrival_time) %></div>
+                    </div>
+                    <div class="col-sm-6">
+                      <div class="text-secondary"><i class="bi bi-geo-alt-fill text-success me-1"></i>Điểm đón</div>
+                      <div class="fw-medium text-dark"><%= b.pickup_station_name || b.origin_province %></div>
+                      <% if (b.pickup_station_address) { %>
+                        <div class="text-secondary" style="font-size: 0.78rem;"><%= b.pickup_station_address %></div>
+                      <% } %>
+                    </div>
+                    <div class="col-sm-6">
+                      <div class="text-secondary"><i class="bi bi-flag-fill text-brand me-1"></i>Điểm trả</div>
+                      <div class="fw-medium text-dark"><%= b.dropoff_station_name || b.destination_province %></div>
+                      <% if (b.dropoff_station_address) { %>
+                        <div class="text-secondary" style="font-size: 0.78rem;"><%= b.dropoff_station_address %></div>
+                      <% } %>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Thông tin hành khách -->
+                <div class="row g-3 small mb-3 px-1">
+                  <div class="col-sm-4">
+                    <div class="text-secondary">Hành khách</div>
+                    <div class="fw-semibold text-dark"><%= b.passenger_name %></div>
+                  </div>
+                  <div class="col-sm-4">
+                    <div class="text-secondary">Số điện thoại</div>
+                    <div class="fw-semibold text-dark"><%= b.passenger_phone %></div>
+                  </div>
+                  <div class="col-sm-4">
+                    <div class="text-secondary">Email nhận vé</div>
+                    <div class="fw-semibold text-dark text-break"><%= b.passenger_email %></div>
+                  </div>
+                </div>
+
+                <!-- Bảng chi tiết từng vé ghế -->
+                <h3 class="h6 fw-bold mb-2">Chi tiết vé theo từng ghế (<%= b.seat_count %> ghế)</h3>
+                <div class="table-responsive border rounded-3">
+                  <table class="table table-sm align-middle mb-0 small">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Mã vé điện tử</th>
+                        <th>Số ghế</th>
+                        <th class="text-end">Đơn giá</th>
+                        <th class="text-end">Trạng thái</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <% (b.tickets || []).forEach(function (tk) { const tkSt = h.ticketStatusInfo(tk.status); %>
+                        <tr>
+                          <td class="font-monospace fw-semibold text-nowrap"><%= tk.ticket_code %></td>
+                          <td><span class="badge text-bg-light border text-dark"><%= tk.seat_code %></span></td>
+                          <td class="text-end text-nowrap"><%= h.fmtMoney(tk.price) %></td>
+                          <td class="text-end text-nowrap"><span class="badge <%= tkSt.badgeClass %>"><%= tkSt.label %></span></td>
+                        </tr>
+                      <% }); %>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- CỘT PHẢI: MÃ QR + THANH TOÁN + CHÍNH SÁCH HỦY VÉ 24H -->
+              <div class="col-lg-4">
+                <% if ((b.status === 'paid' || b.status === 'checked_in') && safeQr) { %>
+                  <div class="p-3 rounded-3 border text-center mb-3" style="border-style: dashed !important; background: #F8FAFC;">
+                    <img src="<%= safeQr %>" alt="QR vé điện tử <%= b.booking_code %>" class="img-fluid mb-2" style="max-width: 170px;" />
+                    <div class="fw-bold font-monospace"><%= b.booking_code %></div>
+                    <div class="small text-secondary">Đưa mã QR này khi lên xe để soát vé</div>
+                  </div>
+                <% } %>
+
+                <div class="p-3 rounded-3 bg-light border mb-3 small">
+                  <div class="d-flex justify-content-between mb-2">
+                    <span class="text-secondary">Tổng giá trị đơn</span>
+                    <strong class="text-brand fs-6 text-nowrap"><%= h.fmtMoney(b.total_amount) %></strong>
+                  </div>
+                  <% if (Number(b.refund_amount || 0) > 0) { %>
+                    <div class="d-flex justify-content-between text-success">
+                      <span>Đã hoàn tiền (100%)</span>
+                      <strong class="text-nowrap"><%= h.fmtMoney(b.refund_amount) %></strong>
+                    </div>
+                  <% } %>
+                </div>
+
+                <% if (b.status === 'pending' && b.can_pay) { %>
+                  <a href="/thanh-toan/<%= encodeURIComponent(b.booking_code) %>" class="btn btn-brand w-100 mb-2">
+                    <i class="bi bi-credit-card-fill me-1"></i>Tiếp tục thanh toán ngay
+                  </a>
+                <% } %>
+
+                <!-- Khu vực Hủy vé trực tuyến -->
+                <div class="p-3 rounded-3 border" style="background: #FFFFFF;">
+                  <div class="fw-semibold small mb-2">
+                    <i class="bi bi-shield-exclamation text-brand me-1"></i>Chính sách hủy vé trực tuyến
+                  </div>
+                  <% if (b.can_cancel) { %>
+                    <p class="small text-secondary mb-3">
+                      <% if (b.status === 'pending') { %>
+                        Đơn đang ở trạng thái <strong>giữ chỗ 10 phút</strong>. Bạn có thể hủy ngay để nhả ghế.
+                      <% } else { %>
+                        Chuyến xe còn hơn <strong>24 giờ</strong> trước giờ khởi hành (<%= b.hours_until_departure %> giờ). Hủy vé ngay được <strong>hoàn tiền 100%</strong> (<%= h.fmtMoney(b.total_amount) %>).
+                      <% } %>
+                    </p>
+                    <form action="/tra-cuu-ve/cancel" method="POST" id="cancelLookupTicketForm" data-booking-code="<%= b.booking_code %>">
+                      <input type="hidden" name="bookingCode" value="<%= b.booking_code %>" />
+                      <% if (safeQuery.phone) { %>
+                        <input type="hidden" name="phone" value="<%= safeQuery.phone %>" />
+                      <% } %>
+                      <button type="submit" class="btn btn-outline-danger btn-sm w-100 rounded-3 fw-semibold">
+                        <i class="bi bi-trash3 me-1"></i><%= b.status === 'pending' ? 'Hủy giữ chỗ ngay' : 'Hủy vé & Hoàn tiền 100%' %>
+                      </button>
+                    </form>
+                  <% } else { %>
+                    <p class="small text-secondary mb-0">
+                      <% if (b.status === 'paid') { %>
+                        <span class="text-danger fw-medium">Không thể hủy trực tuyến:</span> Chuyến xe sắp khởi hành trong vòng dưới 24 giờ (chỉ cho phép hủy trước giờ chạy &ge; 24 giờ).
+                      <% } else if (b.status === 'checked_in') { %>
+                        Vé đã được soát lên xe (<code>checked_in</code>), không thể hủy.
+                      <% } else if (b.status === 'cancelled') { %>
+                        Đơn đặt chỗ này đã được hủy và hoàn trả ghế.
+                      <% } else if (b.status === 'expired') { %>
+                        Đơn giữ chỗ đã hết hạn 10 phút và tự động nhả ghế.
+                      <% } else { %>
+                        Đơn hiện không đủ điều kiện hủy trực tuyến.
+                      <% } %>
+                    </p>
+                  <% } %>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      <% } else if (!isSearched) { %>
+        <!-- Hướng dẫn nhanh khi chưa tra cứu -->
+        <div class="row g-3 mt-1">
+          <div class="col-md-4">
+            <div class="card h-100 p-3 shadow-sm">
+              <div class="text-brand fs-4 mb-2"><i class="bi bi-ticket-detailed-fill"></i></div>
+              <h3 class="h6 fw-bold">1. Nhập mã đặt chỗ</h3>
+              <p class="small text-secondary mb-0">Sử dụng mã <code>BT...</code> hiển thị sau khi thanh toán hoặc trong Email Vé điện tử QR.</p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card h-100 p-3 shadow-sm">
+              <div class="text-brand fs-4 mb-2"><i class="bi bi-qr-code"></i></div>
+              <h3 class="h6 fw-bold">2. Xem lại mã QR lên xe</h3>
+              <p class="small text-secondary mb-0">Kiểm tra giờ khởi hành, điểm đón/trả, số ghế và xuất trình mã QR cho nhân viên soát vé.</p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card h-100 p-3 shadow-sm">
+              <div class="text-brand fs-4 mb-2"><i class="bi bi-arrow-counterclockwise"></i></div>
+              <h3 class="h6 fw-bold">3. Hủy vé hoàn tiền 100%</h3>
+              <p class="small text-secondary mb-0">Hỗ trợ hủy vé trực tuyến nhanh chóng trước giờ khởi hành từ 24 giờ trở lên, hoàn tiền 100%.</p>
+            </div>
+          </div>
+        </div>
+      <% } %>
+    </div>
+  </div>
 </div>
+
+<script src="/js/ajax-seat-booking.js" defer></script>
 <%- include('../layouts/customer-footer') %>

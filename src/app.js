@@ -89,10 +89,7 @@ app.get('/api/provinces/suggest', CustomerTripController.apiSuggestProvinces);
 app.get('/api/trips/filter', CustomerTripController.apiFilterTrips);
 
 // === NHÓM 4 (TV4): ĐẶT VÉ, CHỌN GHẾ & THANH TOÁN ===
-app.get('/dat-ve/:id', BookingController.renderSeatBooking);
-app.get('/thanh-toan/:bookingCode', BookingController.renderPayment);
-app.get('/tra-cuu-ve', BookingController.renderLookupTicket);
-app.get('/api/trips/:id/seats', BookingController.apiGetTripSeats);
+app.use('/', BookingController.router);
 
 // === NHÓM 5 (TV5): VÉ ĐIỆN TỬ, VẬN HÀNH, BÁO CÁO & TRỢ LÝ ẢO ===
 app.use('/', StaffReportController.router);
