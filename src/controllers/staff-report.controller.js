@@ -45,64 +45,6 @@ function getSafeRedirectUrl(req, fallbackPath = '/admin/bookings') {
   return fallbackPath;
 }
 
-/** Đánh dấu các thực thể Express `app` đã được tự động gắn thêm các route POST/Preview của Nhóm 5 */
-const mountedApps = new WeakSet();
-
-/**
- * Kiểm tra xem một đường dẫn cụ thể với HTTP method tương ứng đã được đăng ký trên `app` hay chưa.
- *
- * @param {import('express').Application} app
- * @param {string} method - `'get'` | `'post'`
- * @param {string} routePath
- * @returns {boolean}
- */
-function hasRegisteredRoute(app, method, routePath) {
-  if (!app || !app._router || !Array.isArray(app._router.stack)) return false;
-  const m = String(method || '').toLowerCase();
-  return app._router.stack.some(
-    (layer) => layer.route && layer.route.path === routePath && Boolean(layer.route.methods[m])
-  );
-}
-
-/**
- * Tự động gắn các tuyến đường thao tác POST & xem trước Vé điện tử QR của Nhóm 5 lên `req.app`
- * ngay trong lần truy cập đầu tiên (giúp hoạt động trơn tru 100% mà không cần sửa `src/app.js` của TV2,
- * đồng thời không bị trùng lặp nếu `src/app.js` có khai báo thêm sau này).
- *
- * @param {import('express').Application} app
- */
-function ensureActionRoutesMounted(app) {
-  if (!app || typeof app.post !== 'function' || mountedApps.has(app)) return;
-  mountedApps.add(app);
-
-  if (!hasRegisteredRoute(app, 'post', '/staff/checkin')) {
-    app.post('/staff/checkin', requireRole('staff', 'admin'), handleCheckin);
-  }
-  if (!hasRegisteredRoute(app, 'post', '/admin/bookings/:bookingCode/cancel')) {
-    app.post('/admin/bookings/:bookingCode/cancel', requireRole('admin'), cancelBookingAdmin);
-  }
-  if (!hasRegisteredRoute(app, 'post', '/admin/bookings/:bookingCode/resend-ticket')) {
-    app.post(
-      '/admin/bookings/:bookingCode/resend-ticket',
-      requireRole('admin'),
-      resendElectronicTicket
-    );
-  }
-  if (!hasRegisteredRoute(app, 'get', '/admin/bookings/:bookingCode/e-ticket')) {
-    app.get('/admin/bookings/:bookingCode/e-ticket', requireRole('admin'), previewElectronicTicket);
-  }
-  if (!hasRegisteredRoute(app, 'get', '/staff/bookings/:bookingCode/e-ticket')) {
-    app.get(
-      '/staff/bookings/:bookingCode/e-ticket',
-      requireRole('staff', 'admin'),
-      previewElectronicTicket
-    );
-  }
-  if (!hasRegisteredRoute(app, 'get', '/admin/dashboard/export-csv')) {
-    app.get('/admin/dashboard/export-csv', requireRole('admin'), exportDashboardCsv);
-  }
-}
-
 /**
  * Đọc và xóa thông báo Flash (`successMsg`, `errorMsg`, `etherealPreviewUrl`) từ Session / Locals.
  *
@@ -153,8 +95,6 @@ const viewHelpers = {
  */
 async function renderAdminBookings(req, res, next) {
   try {
-    ensureActionRoutesMounted(req.app);
-
     const filters = {
       status: String(req.query.status || '').trim(),
       routeId: String(req.query.routeId || '').trim(),
@@ -279,7 +219,12 @@ async function previewElectronicTicket(req, res, next) {
     return res.status(200).send(injectedHtml);
   } catch (err) {
     setFlash(req, 'danger', err.message || 'Không tìm thấy vé điện tử.');
-    return res.redirect('/admin/bookings');
+    const currentUser =
+      (res.locals && res.locals.currentUser) || (req.session && req.session.user) || null;
+    const userRole = String((currentUser && currentUser.role) || '').trim().toLowerCase();
+    const isStaffPath =
+      String(req.originalUrl || '').startsWith('/staff') || userRole === 'staff';
+    return res.redirect(isStaffPath ? '/staff/checkin' : '/admin/bookings');
   }
 }
 
@@ -292,8 +237,6 @@ async function previewElectronicTicket(req, res, next) {
  */
 async function renderCheckin(req, res, next) {
   try {
-    ensureActionRoutesMounted(req.app);
-
     const filters = {
       date: String(req.query.date || '').trim(),
       routeId: String(req.query.routeId || '').trim(),
@@ -415,7 +358,10 @@ async function handleCheckin(req, res) {
  * @returns {string}
  */
 function escapeCsvCell(val) {
-  const str = val === null || val === undefined ? '' : String(val);
+  let str = val === null || val === undefined ? '' : String(val);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -428,8 +374,6 @@ function escapeCsvCell(val) {
  */
 async function renderDashboard(req, res, next) {
   try {
-    ensureActionRoutesMounted(req.app);
-
     const startDate = String(req.query.startDate || '').trim();
     const endDate = String(req.query.endDate || '').trim();
     const groupBy = req.query.groupBy === 'month' ? 'month' : 'day';
@@ -580,4 +524,5 @@ module.exports = {
   handleCheckin,
   renderDashboard,
   exportDashboardCsv,
+  escapeCsvCell,
 };

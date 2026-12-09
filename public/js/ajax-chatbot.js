@@ -11,25 +11,6 @@
 (function initBusTicketChatbotWidget() {
   'use strict';
 
-  // Tránh khởi tạo trùng lặp nếu script được nhúng nhiều lần
-  if (document.getElementById('bt-chatbot-root')) return;
-
-  const STORAGE_KEY = 'busticket_chatbot_history_v1';
-  const DEFAULT_SUGGESTIONS = [
-    'Tìm chuyến TP.HCM - Đà Lạt',
-    'Kiểm tra mã đặt chỗ',
-    'Tra cứu vé BT2601',
-    'Chính sách hủy vé',
-  ];
-
-  const WELCOME_MESSAGE = {
-    role: 'bot',
-    text:
-      'Xin chào! Mình là **Trợ lý ảo BusTicket**.\n' +
-      'Bạn cần **tìm chuyến xe**, **kiểm tra mã đặt chỗ** hay hỏi **chính sách hoàn/hủy vé**? Hãy bấm gợi ý bên dưới hoặc nhập câu hỏi nhé!',
-    actions: [],
-  };
-
   /**
    * Thoát các ký tự HTML nguy hiểm chống XSS trước khi hiển thị tin nhắn.
    *
@@ -46,17 +27,62 @@
   }
 
   /**
-   * Định dạng văn bản trả về của Bot: hỗ trợ in đậm `**text**`, nghiêng `*text*` và xuống dòng `\n`.
+   * Định dạng văn bản trả về của Bot: hỗ trợ in đậm `**text**`, nghiêng `*text*` và xuống dòng `\n`,
+   * đồng thời bảo toàn các chuỗi dấu sao che PII (`***`, `****`, `*****`) không xung đột với markdown.
    *
    * @param {string} rawText
    * @returns {string}
    */
   function formatBotText(rawText) {
-    return escapeHtml(rawText)
+    const maskTokens = [];
+    const stashMask = function (stars) {
+      const token = '\u0000BTMASK' + maskTokens.length + '\u0000';
+      maskTokens.push(stars);
+      return token;
+    };
+
+    let text = escapeHtml(String(rawText || '').replace(/\u0000/g, ''))
+      .replace(/(^|[^*])\*{7}(?=\s|$|[.,;!?:)])/g, function (_, prefix) {
+        return prefix + '**' + stashMask('***') + '**';
+      })
+      .replace(/\*\*([^\n*]+?)\*{5}(?=\s|$|[.,;!?:)])/g, function (_, inner) {
+        return '**' + inner + stashMask('***') + '**';
+      })
+      .replace(/\*{3,}/g, function (stars) {
+        return stashMask(stars);
+      });
+
+    text = text
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.+?)\*/g, '<em>$1</em>')
       .replace(/\n/g, '<br />');
+
+    return text.replace(/\u0000BTMASK(\d+)\u0000/g, function (_, idx) {
+      return maskTokens[Number(idx)] || '';
+    });
   }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { escapeHtml, formatBotText };
+  }
+
+  // Tránh khởi tạo trùng lặp nếu script được nhúng nhiều lần hoặc chạy trong môi trường Node (test)
+  if (typeof document === 'undefined' || document.getElementById('bt-chatbot-root')) return;
+
+  const STORAGE_KEY = 'busticket_chatbot_history_v1';
+  const DEFAULT_SUGGESTIONS = [
+    'Tìm chuyến TP.HCM - Đà Lạt',
+    'Kiểm tra mã đặt chỗ',
+    'Chính sách hủy vé',
+  ];
+
+  const WELCOME_MESSAGE = {
+    role: 'bot',
+    text:
+      'Xin chào! Mình là **Trợ lý ảo BusTicket**.\n' +
+      'Bạn cần **tìm chuyến xe**, **kiểm tra mã đặt chỗ** hay hỏi **chính sách hoàn/hủy vé**? Hãy bấm gợi ý bên dưới hoặc nhập câu hỏi nhé!',
+    actions: [],
+  };
 
   function loadHistory() {
     try {
@@ -315,7 +341,7 @@
           class="bt-chat-input"
           maxlength="400"
           autocomplete="off"
-          placeholder="Nhập mã vé (VD: BT2601) hoặc câu hỏi..."
+          placeholder="Nhập mã vé (VD: BTXXXXXX) hoặc câu hỏi..."
         />
         <button type="submit" id="bt-chat-send" class="bt-chat-send">Gửi</button>
       </form>

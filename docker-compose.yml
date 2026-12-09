@@ -47,7 +47,7 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
-      SMTP_FROM: ${SMTP_FROM:-"Nhà Xe Phương Trang FUTA" <no-reply@futabus.vn>}
+      SMTP_FROM: ${SMTP_FROM:-"BusTicket - Hệ thống Vé Xe Liên Tỉnh" <no-reply@busticket.vn>}
       TZ: Asia/Ho_Chi_Minh
     ports:
       - "${PORT:-3000}:3000"

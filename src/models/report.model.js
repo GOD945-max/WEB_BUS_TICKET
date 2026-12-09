@@ -18,7 +18,21 @@ const db = require('../config/db');
  */
 function normalizeDateOnly(value) {
   const clean = String(value || '').trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : null;
+  const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() + 1 !== month ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return clean;
 }
 
 /**
@@ -966,5 +980,7 @@ const ReportModel = {
     return rows;
   },
 };
+
+ReportModel.normalizeDateOnly = normalizeDateOnly;
 
 module.exports = ReportModel;

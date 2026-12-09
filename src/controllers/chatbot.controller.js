@@ -84,7 +84,7 @@ function toIsoDateLocal(d) {
 }
 
 /**
- * Trích xuất Mã đặt chỗ (VD: `BT2601`, `FUTA839201`) hoặc Mã vé lẻ (`TK-BT2601-A01`) từ câu chat.
+ * Trích xuất Mã đặt chỗ (VD: `BTXXXXXX`, `FUTA839201`) hoặc Mã vé lẻ (`TK-BTXXXXXX-A01`) từ câu chat.
  *
  * @param {string} rawMessage
  * @returns {string|null}
@@ -99,13 +99,41 @@ function extractBookingOrTicketCode(rawMessage) {
     return ticketMatch[1].toUpperCase();
   }
 
-  // 2. Mã đặt chỗ gồm chữ cái đầu + chữ số (VD: BT2601, FUTA839201)
+  // 2. Mã đặt chỗ gồm chữ cái đầu + chữ số (VD: BTXXXXXX, FUTA839201)
   const codeMatch = text.match(/\b([A-Z]{2,6}\d{4,10})\b/i);
   if (codeMatch) {
     return codeMatch[1].toUpperCase();
   }
 
   return null;
+}
+
+function maskPhone(phone) {
+  const clean = String(phone || '').trim();
+  if (!clean || clean.length < 6) return '***';
+  const maskLen = Math.max(clean.length - 6, 1);
+  return `${clean.slice(0, 3)}${'*'.repeat(maskLen)}${clean.slice(-3)}`;
+}
+
+function maskName(name) {
+  const clean = String(name || '').trim();
+  if (!clean) return '***';
+  const parts = clean.split(/\s+/);
+  if (parts.length <= 1) {
+    return parts[0].length > 1 ? `${parts[0][0]}***` : '***';
+  }
+  return `${parts[0]} *** ${parts[parts.length - 1]}`;
+}
+
+function isValidCalendarDate(year, month, day) {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() + 1 === month &&
+    dt.getUTCDate() === day
+  );
 }
 
 /**
@@ -129,15 +157,21 @@ function extractDateFromMessage(foldedMessage, rawMessage) {
     return toIsoDateLocal(dayAfter);
   }
 
-  const isoMatch = String(rawMessage || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
-  if (isoMatch) return isoMatch[1];
+  const isoMatch = String(rawMessage || '').match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    return isValidCalendarDate(year, month, day) ? `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}` : '';
+  }
 
   const vnDateMatch = String(rawMessage || '').match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/);
   if (vnDateMatch) {
-    const dd = String(vnDateMatch[1]).padStart(2, '0');
-    const mm = String(vnDateMatch[2]).padStart(2, '0');
-    const yyyy = vnDateMatch[3] || String(now.getFullYear());
-    return `${yyyy}-${mm}-${dd}`;
+    const day = Number(vnDateMatch[1]);
+    const month = Number(vnDateMatch[2]);
+    const year = Number(vnDateMatch[3] || now.getFullYear());
+    if (!isValidCalendarDate(year, month, day)) return '';
+    return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
 
   return '';
@@ -234,9 +268,9 @@ const ChatbotController = {
             intent: 'booking_not_found',
             reply:
               `Không tìm thấy đơn đặt chỗ hoặc mã vé **${detectedCode}** trong hệ thống.\n` +
-              `Bạn vui lòng kiểm tra lại chính xác mã (VD: **BT2601** hoặc **TK-BT2601-A01**) hoặc mở trang Tra cứu vé nhé!`,
+              `Bạn vui lòng kiểm tra lại chính xác mã (VD: **BTXXXXXX** hoặc **TK-BTXXXXXX-A01**) hoặc mở trang Tra cứu vé nhé!`,
             actions: [{ label: 'Mở trang Tra cứu vé', url: '/tra-cuu-ve' }],
-            suggestions: ['Tra cứu vé BT2601', 'Tìm chuyến TP.HCM - Đà Lạt', 'Chính sách hủy vé'],
+            suggestions: ['Kiểm tra mã đặt chỗ', 'Tìm chuyến TP.HCM - Đà Lạt', 'Chính sách hủy vé'],
           });
         }
 
@@ -244,7 +278,7 @@ const ChatbotController = {
         const replyLines = [
           `Kết quả tra cứu đơn đặt chỗ **#${booking.booking_code}**:`,
           `• Trạng thái: **${statusLabel}**`,
-          `• Hành khách: **${booking.passenger_name}** (${booking.passenger_phone})`,
+          `• Hành khách: **${maskName(booking.passenger_name)}** (${maskPhone(booking.passenger_phone)})`,
           `• Tuyến xe: **${booking.route_name}**`,
           `• Giờ khởi hành: **${fmtDateTimeVN(booking.departure_time)}**`,
           `• Xe phục vụ: ${booking.bus_type || 'Tiêu chuẩn'} (${booking.license_plate || 'Đang điều phối'})`,
@@ -279,9 +313,9 @@ const ChatbotController = {
           success: true,
           intent: 'booking_prompt',
           reply:
-            'Để tra cứu trạng thái vé nhanh ngay tại đây, bạn hãy nhắn **Mã đặt chỗ** (ví dụ: **BT2601**) hoặc **Mã vé điện tử** (ví dụ: **TK-BT2601-A01**) vào khung chat nhé!',
+            'Để tra cứu trạng thái vé nhanh ngay tại đây, bạn hãy nhắn **Mã đặt chỗ** (ví dụ: **BTXXXXXX**) hoặc **Mã vé điện tử** (ví dụ: **TK-BTXXXXXX-A01**) vào khung chat nhé!',
           actions: [{ label: 'Đến trang Tra cứu vé', url: '/tra-cuu-ve' }],
-          suggestions: ['Tra cứu vé BT2601', 'Tra cứu vé BT2602', 'Chính sách hủy vé'],
+          suggestions: ['Tìm chuyến TP.HCM - Đà Lạt', 'Chính sách hủy vé', 'Giữ ghế được bao lâu?'],
         });
       }
 
@@ -328,7 +362,7 @@ const ChatbotController = {
               { label: 'Xem Câu hỏi thường gặp (FAQ)', url: '/faq' },
               { label: 'Tìm chuyến đặt vé ngay', url: '/tim-chuyen' },
             ],
-            suggestions: ['Chính sách hủy vé', 'Tìm chuyến TP.HCM - Đà Lạt', 'Tra cứu vé BT2601'],
+            suggestions: ['Chính sách hủy vé', 'Tìm chuyến TP.HCM - Đà Lạt', 'Kiểm tra mã đặt chỗ'],
           });
         }
 
@@ -346,7 +380,7 @@ const ChatbotController = {
             { label: 'Xem chi tiết Chính sách', url: '/chinh-sach' },
             { label: 'Tra cứu / Hủy vé trực tuyến', url: '/tra-cuu-ve' },
           ],
-          suggestions: ['Giữ ghế được bao lâu?', 'Tìm chuyến TP.HCM - Nha Trang', 'Tra cứu vé BT2601'],
+          suggestions: ['Giữ ghế được bao lâu?', 'Tìm chuyến TP.HCM - Nha Trang', 'Kiểm tra mã đặt chỗ'],
         });
       }
 
@@ -416,7 +450,7 @@ const ChatbotController = {
           intent: 'trip_search',
           reply: lines.join('\n'),
           actions: actions.slice(0, 3),
-          suggestions: ['Giữ ghế được bao lâu?', 'Chính sách hủy vé', 'Tra cứu vé BT2601'],
+          suggestions: ['Giữ ghế được bao lâu?', 'Chính sách hủy vé', 'Kiểm tra mã đặt chỗ'],
         });
       }
 
@@ -430,7 +464,7 @@ const ChatbotController = {
           `Xin chào! Tôi là **Trợ lý ảo BusTicket** hỗ trợ trực tuyến 24/7.\n` +
           `Tôi có thể tra cứu trực tiếp dữ liệu hệ thống giúp bạn về 3 nội dung:\n` +
           `1. **Tìm chuyến & giá vé:** VD *"Tìm chuyến TP.HCM đi Đà Lạt"*.\n` +
-          `2. **Tra cứu mã đặt chỗ / vé QR:** VD *"Tra cứu vé BT2601"*.\n` +
+          `2. **Tra cứu mã đặt chỗ / vé QR:** VD *"Tra cứu vé BTXXXXXX"*.\n` +
           `3. **Chính sách & FAQ:** Quy định giữ ghế 10 phút và hoàn/hủy vé trước 24 giờ.`,
         actions: [
           { label: 'Tìm chuyến xe', url: '/tim-chuyen' },
@@ -438,7 +472,7 @@ const ChatbotController = {
         ],
         suggestions: [
           'Tìm chuyến TP.HCM - Đà Lạt',
-          'Tra cứu vé BT2601',
+          'Kiểm tra mã đặt chỗ',
           'Chính sách hủy vé',
           'Giữ ghế được bao lâu?',
         ],
@@ -452,6 +486,9 @@ const ChatbotController = {
       });
     }
   },
+  maskPhone,
+  maskName,
+  extractDateFromMessage,
 };
 
 module.exports = ChatbotController;
