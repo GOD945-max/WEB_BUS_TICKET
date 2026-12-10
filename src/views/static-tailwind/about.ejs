@@ -30,8 +30,21 @@
         <a href="/tra-cuu-ve" class="px-3 py-2 rounded-lg hover:text-orange-600 hover:bg-orange-50 transition">Tra cứu vé</a>
       </nav>
       <div class="flex items-center gap-2 text-sm">
-        <a href="/auth/login" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-100 transition">Đăng nhập</a>
-        <a href="/tim-chuyen" class="px-3.5 py-2 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 transition">Đặt vé ngay</a>
+        <% if (typeof currentUser !== 'undefined' && currentUser) { %>
+          <a href="/auth/profile" class="px-3 py-2 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-100 transition">
+            <%= currentUser.fullName || currentUser.full_name || 'Hồ sơ' %>
+          </a>
+          <a href="/auth/booking-history" class="hidden sm:inline-block px-3 py-2 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-100 transition">Lịch sử vé</a>
+          <% if (currentUser.role === 'admin' || currentUser.role === 'staff') { %>
+            <a href="<%= currentUser.role === 'admin' ? '/admin/dashboard' : '/staff/checkin' %>" class="px-3 py-2 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 transition">Quản trị</a>
+          <% } %>
+          <form action="/auth/logout" method="POST" class="m-0">
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 transition">Đăng xuất</button>
+          </form>
+        <% } else { %>
+          <a href="/auth/login" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-100 transition">Đăng nhập</a>
+          <a href="/tim-chuyen" class="px-3.5 py-2 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 transition">Đặt vé ngay</a>
+        <% } %>
       </div>
     </div>
   </header>

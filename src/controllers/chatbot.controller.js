@@ -99,7 +99,12 @@ function extractBookingOrTicketCode(rawMessage) {
     return ticketMatch[1].toUpperCase();
   }
 
-  // 2. Mã đặt chỗ gồm chữ cái đầu + chữ số (VD: BTXXXXXX, FUTA839201)
+  // 2. Mã đặt chỗ định dạng BT + chữ/số hỗn hợp (TV4: BT8K4M2P) hoặc tiền tố chữ + số (VD: FUTA839201)
+  const btCodeMatch = text.match(/\b(BT[A-Z0-9]{4,12})\b/i);
+  if (btCodeMatch) {
+    return btCodeMatch[1].toUpperCase();
+  }
+
   const codeMatch = text.match(/\b([A-Z]{2,6}\d{4,10})\b/i);
   if (codeMatch) {
     return codeMatch[1].toUpperCase();
@@ -489,6 +494,7 @@ const ChatbotController = {
   maskPhone,
   maskName,
   extractDateFromMessage,
+  extractBookingOrTicketCode,
 };
 
 module.exports = ChatbotController;

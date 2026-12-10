@@ -188,11 +188,13 @@ async function updateTripStatus(tripId, newStatus) {
         throw new Error('Cần thêm ít nhất 1 điểm đón và 1 điểm trả trước khi mở bán.');
     }
 
-    // hủy chuyến: hoàn tiền 100% cho mọi đơn, hủy toàn bộ vé (cùng 1 transaction)
+    // hủy chuyến: hoàn tiền 100% cho đơn đã thanh toán (paid), đơn đang giữ (pending) hủy với refund_amount = 0
     if (newStatus === 'cancelled') {
       await client.query(
         `UPDATE bookings
-            SET status = 'cancelled', refund_amount = total_amount
+            SET status = 'cancelled',
+                hold_expires_at = NULL,
+                refund_amount = CASE WHEN status = 'paid' THEN total_amount ELSE 0 END
           WHERE trip_id = $1 AND status IN ('pending', 'paid')`,
         [tripId]
       );
