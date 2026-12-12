@@ -1,4 +1,355 @@
-<!-- [TV5 - Nhóm 5: Vé điện tử, vận hành, báo cáo và trợ lý ảo] Mẫu HTML Email Vé điện tử kèm mã QR -->
-<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-  <h2 style="color: #1e3a8a;">VÉ ĐIỆN TỬ XE KHÁCH LIÊN TỈNH (E-TICKET)</h2>
-</div>
+<%
+  /**
+   * [TV5 - Nhóm 5: Vé điện tử, vận hành, báo cáo và trợ lý ảo]
+   * Mẫu HTML Email Vé điện tử Xe khách Liên tỉnh (100% Inline CSS đồng bộ phong cách với verify-email.ejs)
+   * Hiển thị mã QR đặt chỗ trung tâm, thông tin chuyến xe, điểm đón/trả và bảng mã QR từng vé ghế.
+   */
+  var code = (typeof bookingCode !== 'undefined' && bookingCode)
+    ? String(bookingCode).trim().toUpperCase()
+    : 'BT000000';
+
+  var pName = (typeof passengerName !== 'undefined' && passengerName)
+    ? String(passengerName).trim()
+    : 'Quý hành khách';
+
+  var pPhone = (typeof passengerPhone !== 'undefined' && passengerPhone)
+    ? String(passengerPhone).trim()
+    : '—';
+
+  var pEmail = (typeof passengerEmail !== 'undefined' && passengerEmail)
+    ? String(passengerEmail).trim()
+    : '';
+
+  var rName = (typeof routeName !== 'undefined' && routeName)
+    ? String(routeName).trim()
+    : 'Tuyến xe liên tỉnh';
+
+  var bType = (typeof busType !== 'undefined' && busType)
+    ? String(busType).trim()
+    : 'Xe giường nằm Limousine';
+
+  var plate = (typeof licensePlate !== 'undefined' && licensePlate)
+    ? String(licensePlate).trim()
+    : 'Đang điều phối';
+
+  var pickupName = (typeof pickupStationName !== 'undefined' && pickupStationName)
+    ? String(pickupStationName).trim()
+    : 'Bến xuất phát';
+
+  var pickupAddr = (typeof pickupStationAddress !== 'undefined' && pickupStationAddress)
+    ? String(pickupStationAddress).trim()
+    : '';
+
+  var dropoffName = (typeof dropoffStationName !== 'undefined' && dropoffStationName)
+    ? String(dropoffStationName).trim()
+    : 'Bến đến';
+
+  var dropoffAddr = (typeof dropoffStationAddress !== 'undefined' && dropoffStationAddress)
+    ? String(dropoffStationAddress).trim()
+    : '';
+
+  var seatsText = (typeof seatCodes !== 'undefined' && seatCodes)
+    ? String(seatCodes).trim()
+    : '—';
+
+  var amountNum = (typeof totalAmount !== 'undefined' && Number.isFinite(Number(totalAmount)))
+    ? Number(totalAmount)
+    : 0;
+
+  var statusRaw = (typeof bookingStatus !== 'undefined' && bookingStatus)
+    ? String(bookingStatus).trim().toLowerCase()
+    : 'paid';
+
+  var qrSrc = (typeof mainQrSrc !== 'undefined' && mainQrSrc)
+    ? mainQrSrc
+    : ((typeof qrDataUrl !== 'undefined' && qrDataUrl) ? qrDataUrl : '');
+
+  var ticketList = (typeof tickets !== 'undefined' && Array.isArray(tickets))
+    ? tickets
+    : [];
+
+  var actionLookupUrl = (typeof lookupUrl !== 'undefined' && lookupUrl)
+    ? String(lookupUrl).trim()
+    : 'http://localhost:3000/tra-cuu-ve';
+
+  var sEmail = (typeof supportEmail !== 'undefined' && supportEmail)
+    ? String(supportEmail).trim()
+    : 'hotro@busticket.vn';
+
+  var sHotline = (typeof supportHotline !== 'undefined' && supportHotline)
+    ? String(supportHotline).trim()
+    : '1900 6067';
+
+  var curYear = (typeof year !== 'undefined' && year)
+    ? year
+    : new Date().getFullYear();
+
+  function fmtDateTimeVN(val) {
+    if (!val) return 'Đang cập nhật';
+    var d = new Date(val);
+    if (isNaN(d.getTime())) return String(val);
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mm = String(d.getMinutes()).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    var mo = String(d.getMonth() + 1).padStart(2, '0');
+    var yyyy = d.getFullYear();
+    return hh + ':' + mm + ' — ' + dd + '/' + mo + '/' + yyyy;
+  }
+
+  function fmtCurrencyVN(val) {
+    var num = Number(val || 0);
+    return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
+  }
+
+  function getStatusMeta(st) {
+    var key = String(st || '').toLowerCase();
+    if (key === 'checked_in') {
+      return { label: 'ĐÃ SOÁT VÉ LÊN XE', bg: '#DBEAFE', color: '#1D4ED8', border: '#93C5FD' };
+    }
+    if (key === 'cancelled') {
+      return { label: 'ĐÃ HỦY VÉ', bg: '#FEE2E2', color: '#B91C1C', border: '#FCA5A5' };
+    }
+    if (key === 'pending' || key === 'held') {
+      return { label: 'CHỜ THANH TOÁN', bg: '#FEF3C7', color: '#B45309', border: '#FCD34D' };
+    }
+    if (key === 'expired') {
+      return { label: 'HẾT HẠN GIỮ CHỖ', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' };
+    }
+    return { label: 'ĐÃ THANH TOÁN', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' };
+  }
+
+  var badgeMeta = getStatusMeta(statusRaw);
+%>
+<!DOCTYPE html>
+<html lang="vi" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>Vé điện tử #<%= code %> — BusTicket</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: Arial, Helvetica, sans-serif; color: #0F172A; -webkit-font-smoothing: antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #F8FAFC; margin: 0; padding: 32px 12px;">
+    <tr>
+      <td align="center" valign="top">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E2E8F0;">
+
+          <!-- Thanh nhấn thương hiệu cam #EA580C -->
+          <tr>
+            <td style="height: 4px; background-color: #EA580C; font-size: 0; line-height: 0;">&nbsp;</td>
+          </tr>
+
+          <!-- Header thương hiệu & Nhãn trạng thái vé -->
+          <tr>
+            <td style="padding: 24px 32px 18px 32px; border-bottom: 1px solid #F1F5F9;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="left" valign="middle">
+                    <div style="font-size: 16px; font-weight: bold; color: #EA580C; letter-spacing: 0.5px;">
+                      BUSTICKET EXPRESS
+                    </div>
+                    <div style="font-size: 12px; color: #64748B; margin-top: 3px;">
+                      Vé điện tử Xe khách Liên tỉnh (E-Ticket QR)
+                    </div>
+                  </td>
+                  <td align="right" valign="middle">
+                    <span style="display: inline-block; background-color: <%= badgeMeta.bg %>; color: <%= badgeMeta.color %>; border: 1px solid <%= badgeMeta.border %>; font-size: 11px; font-weight: bold; letter-spacing: 0.5px; padding: 5px 12px; border-radius: 999px;">
+                      <%= badgeMeta.label %>
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Lời chào & Thông báo xác nhận -->
+          <tr>
+            <td style="padding: 26px 32px 12px 32px;">
+              <h1 style="margin: 0 0 10px 0; font-size: 20px; line-height: 1.35; color: #0F172A;">
+                Xác nhận đặt vé thành công!
+              </h1>
+              <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #475569;">
+                Xin chào <strong style="color: #0F172A;"><%= pName %></strong>, cảm ơn quý khách đã đặt vé tại <strong>BusTicket</strong>. Dưới đây là Vé điện tử và mã QR dùng để soát vé lên xe tại bến:
+              </p>
+            </td>
+          </tr>
+
+          <!-- Khối Cuống vé Mã QR trung tâm -->
+          <tr>
+            <td style="padding: 12px 32px 20px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFF7ED; border: 2px dashed #FDBA74; border-radius: 12px;">
+                <tr>
+                  <td align="center" style="padding: 22px 20px;">
+                    <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; color: #9A3412; margin-bottom: 6px;">
+                      MÃ ĐẶT CHỖ (BOOKING CODE)
+                    </div>
+                    <div style="font-size: 26px; font-weight: bold; letter-spacing: 2px; color: #EA580C; margin-bottom: 14px;">
+                      <%= code %>
+                    </div>
+
+                    <% if (qrSrc) { %>
+                      <div style="background-color: #FFFFFF; display: inline-block; padding: 10px; border-radius: 10px; border: 1px solid #FED7AA; margin-bottom: 12px;">
+                        <img src="<%= qrSrc %>" width="180" height="180" alt="Mã QR đặt chỗ <%= code %>" style="display: block; width: 180px; height: 180px; border: 0;" />
+                      </div>
+                    <% } %>
+
+                    <div style="font-size: 12px; color: #7C2D12; line-height: 1.5;">
+                      Vui lòng xuất trình <strong>Mã QR</strong> hoặc đọc mã <strong><%= code %></strong> cho Nhân viên soát vé trước giờ khởi hành <strong>15 – 30 phút</strong>.
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Khối Thông tin Hành trình & Xe -->
+          <tr>
+            <td style="padding: 0 32px 20px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;">
+                <tr>
+                  <td colspan="2" style="padding: 14px 18px; border-bottom: 1px solid #E2E8F0; background-color: #0F172A; border-radius: 9px 9px 0 0;">
+                    <div style="font-size: 11px; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.6px;">Tuyến hành trình</div>
+                    <div style="font-size: 16px; font-weight: bold; color: #FFFFFF; margin-top: 2px;"><%= rName %></div>
+                  </td>
+                </tr>
+                <tr>
+                  <td width="50%" valign="top" style="padding: 14px 18px; border-bottom: 1px solid #E2E8F0;">
+                    <div style="font-size: 11px; color: #64748B; text-transform: uppercase;">Giờ khởi hành</div>
+                    <div style="font-size: 14px; font-weight: bold; color: #EA580C; margin-top: 4px;"><%= fmtDateTimeVN(typeof departureTime !== 'undefined' ? departureTime : null) %></div>
+                  </td>
+                  <td width="50%" valign="top" style="padding: 14px 18px; border-bottom: 1px solid #E2E8F0;">
+                    <div style="font-size: 11px; color: #64748B; text-transform: uppercase;">Dự kiến đến nơi</div>
+                    <div style="font-size: 14px; font-weight: bold; color: #0F172A; margin-top: 4px;"><%= fmtDateTimeVN(typeof arrivalTime !== 'undefined' ? arrivalTime : null) %></div>
+                  </td>
+                </tr>
+                <tr>
+                  <td width="50%" valign="top" style="padding: 14px 18px; border-bottom: 1px solid #E2E8F0;">
+                    <div style="font-size: 11px; color: #64748B; text-transform: uppercase;"> Điểm đón khách</div>
+                    <div style="font-size: 13px; font-weight: bold; color: #0F172A; margin-top: 4px;"><%= pickupName %></div>
+                    <% if (pickupAddr) { %>
+                      <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><%= pickupAddr %></div>
+                    <% } %>
+                  </td>
+                  <td width="50%" valign="top" style="padding: 14px 18px; border-bottom: 1px solid #E2E8F0;">
+                    <div style="font-size: 11px; color: #64748B; text-transform: uppercase;">Điểm trả khách</div>
+                    <div style="font-size: 13px; font-weight: bold; color: #0F172A; margin-top: 4px;"><%= dropoffName %></div>
+                    <% if (dropoffAddr) { %>
+                      <div style="font-size: 12px; color: #64748B; margin-top: 2px;"><%= dropoffAddr %></div>
+                    <% } %>
+                  </td>
+                </tr>
+                <tr>
+                  <td width="50%" valign="top" style="padding: 14px 18px;">
+                    <div style="font-size: 11px; color: #64748B; text-transform: uppercase;">Loại xe & Biển số</div>
+                    <div style="font-size: 13px; font-weight: bold; color: #0F172A; margin-top: 4px;"><%= bType %></div>
+                    <div style="font-size: 12px; color: #475569; margin-top: 2px;">Biển số: <strong><%= plate %></strong></div>
+                  </td>
+                  <td width="50%" valign="top" style="padding: 14px 18px;">
+                    <div style="font-size: 11px; color: #64748B; text-transform: uppercase;">Hành khách & Ghế</div>
+                    <div style="font-size: 13px; font-weight: bold; color: #0F172A; margin-top: 4px;"><%= pName %> (<%= pPhone %>)</div>
+                    <div style="font-size: 12px; color: #EA580C; font-weight: bold; margin-top: 2px;">Ghế: <%= seatsText %></div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Bảng Danh sách Vé điện tử từng ghế -->
+          <% if (ticketList.length > 0) { %>
+            <tr>
+              <td style="padding: 0 32px 20px 32px;">
+                <div style="font-size: 14px; font-weight: bold; color: #0F172A; margin-bottom: 10px;">
+                  Chi tiết từng vé ghế (<%= ticketList.length %> vé)
+                </div>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden;">
+                  <thead>
+                    <tr style="background-color: #F1F5F9;">
+                      <th align="left" style="padding: 10px 12px; font-size: 12px; color: #475569; border-bottom: 1px solid #E2E8F0;">Ghế</th>
+                      <th align="left" style="padding: 10px 12px; font-size: 12px; color: #475569; border-bottom: 1px solid #E2E8F0;">Mã vé điện tử</th>
+                      <th align="center" style="padding: 10px 12px; font-size: 12px; color: #475569; border-bottom: 1px solid #E2E8F0;">QR Ghế</th>
+                      <th align="right" style="padding: 10px 12px; font-size: 12px; color: #475569; border-bottom: 1px solid #E2E8F0;">Giá vé</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% ticketList.forEach(function(tk) { %>
+                      <tr>
+                        <td align="left" style="padding: 10px 12px; font-size: 14px; font-weight: bold; color: #EA580C; border-bottom: 1px solid #F1F5F9;">
+                          <%= tk.seat_code %>
+                        </td>
+                        <td align="left" style="padding: 10px 12px; font-size: 13px; color: #0F172A; border-bottom: 1px solid #F1F5F9; font-family: Consolas, monospace;">
+                          <%= tk.ticket_code %>
+                        </td>
+                        <td align="center" style="padding: 8px 12px; border-bottom: 1px solid #F1F5F9;">
+                          <% if (tk.qrSrc || tk.qrDataUrl) { %>
+                            <img src="<%= tk.qrSrc || tk.qrDataUrl %>" width="56" height="56" alt="QR <%= tk.ticket_code %>" style="display: inline-block; width: 56px; height: 56px; border: 1px solid #E2E8F0; border-radius: 4px;" />
+                          <% } else { %>
+                            —
+                          <% } %>
+                        </td>
+                        <td align="right" style="padding: 10px 12px; font-size: 13px; font-weight: bold; color: #0F172A; border-bottom: 1px solid #F1F5F9;">
+                          <%= fmtCurrencyVN(tk.price) %>
+                        </td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                  <tfoot>
+                    <tr style="background-color: #FFF7ED;">
+                      <td colspan="3" align="left" style="padding: 12px; font-size: 14px; font-weight: bold; color: #0F172A;">
+                        Tổng thanh toán
+                      </td>
+                      <td align="right" style="padding: 12px; font-size: 16px; font-weight: bold; color: #EA580C;">
+                        <%= fmtCurrencyVN(amountNum) %>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </td>
+            </tr>
+          <% } else { %>
+            <tr>
+              <td style="padding: 0 32px 20px 32px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFF7ED; border: 1px solid #FED7AA; border-radius: 8px;">
+                  <tr>
+                    <td align="left" style="padding: 12px 16px; font-size: 14px; font-weight: bold; color: #0F172A;">Tổng thanh toán</td>
+                    <td align="right" style="padding: 12px 16px; font-size: 16px; font-weight: bold; color: #EA580C;"><%= fmtCurrencyVN(amountNum) %></td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          <% } %>
+
+          <!-- Nút Tra cứu & Quản lý vé trực tuyến -->
+          <tr>
+            <td align="center" style="padding: 4px 32px 24px 32px;">
+              <a href="<%= actionLookupUrl %>" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #EA580C; color: #FFFFFF; font-size: 14px; font-weight: bold; text-decoration: none; padding: 13px 28px; border-radius: 8px; letter-spacing: 0.3px;">
+                TRA CỨU &amp; QUẢN LÝ VÉ TRỰC TUYẾN
+              </a>
+            </td>
+          </tr>
+
+          <!-- Ghi chú Chính sách hoàn / hủy vé -->
+          <tr>
+            <td style="padding: 0 32px 26px 32px;">
+              <div style="background-color: #F8FAFC; border-left: 3px solid #EA580C; padding: 12px 16px; border-radius: 4px; font-size: 12px; line-height: 1.6; color: #475569;">
+                <strong style="color: #0F172A;">Quy định hành khách cần lưu ý:</strong><br />
+                • Quý khách được hủy vé trực tuyến trước giờ khởi hành tối thiểu <strong>24 giờ</strong>.<br />
+                • Trường hợp nhà xe hủy chuyến vì lý do vận hành, đơn đặt vé được <strong>hoàn tiền 100%</strong>.<br />
+                • Mọi thắc mắc vui lòng liên hệ tổng đài <strong><%= sHotline %></strong> hoặc email <strong><%= sEmail %></strong>.
+              </div>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #F1F5F9; padding: 18px 32px; text-align: center; font-size: 12px; color: #64748B;">
+              © <%= curYear %> <strong>BusTicket</strong> — Hệ thống Đặt vé Xe khách Liên tỉnh.<br />
+              Email được gửi tự động tới <%= pEmail || 'quý hành khách' %>, vui lòng không trả lời trực tiếp thư này.
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

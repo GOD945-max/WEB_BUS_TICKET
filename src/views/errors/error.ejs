@@ -1,0 +1,46 @@
+<!-- [TV1 - Bảo mật chung] Trang hiển thị lỗi 404 / 403 / 500 thân thiện chuẩn BusTicket Modern Minimalist -->
+<%- include('../layouts/customer-header') %>
+
+<%
+  const code = typeof statusCode !== 'undefined' && statusCode ? Number(statusCode) : 500;
+  const heading = typeof errorTitle !== 'undefined' && errorTitle
+    ? errorTitle
+    : (code === 404 ? 'Không tìm thấy trang yêu cầu' : (code === 403 ? 'Không có quyền truy cập' : 'Đã xảy ra lỗi hệ thống'));
+  const desc = typeof errorMessage !== 'undefined' && errorMessage
+    ? errorMessage
+    : (code === 404
+        ? 'Đường dẫn bạn truy cập không tồn tại hoặc đã được thay đổi.'
+        : (code === 403
+            ? 'Tài khoản của bạn không có quyền thực hiện thao tác này.'
+            : 'Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại sau ít phút.'));
+%>
+
+<section class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+      <div class="card shadow-sm p-4 p-md-5 text-center bg-white">
+        <div class="mb-3">
+          <span class="d-inline-flex align-items-center justify-content-center rounded-circle"
+                style="width: 72px; height: 72px; background-color: #FFF7ED; color: #EA580C; border: 1px solid #FED7AA;">
+            <i class="bi <%= code === 404 ? 'bi-signpost-split' : (code === 403 ? 'bi-shield-lock' : 'bi-exclamation-triangle') %> fs-2"></i>
+          </span>
+        </div>
+        <div class="fw-bold mb-1" style="font-size: 2.5rem; line-height: 1; color: #EA580C; letter-spacing: -0.03em;">
+          <%= code %>
+        </div>
+        <h1 class="h4 fw-bold mt-2 mb-2" style="color: #0F172A;"><%= heading %></h1>
+        <p class="text-secondary small mb-4" style="line-height: 1.6;"><%= desc %></p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+          <a href="/" class="btn btn-brand px-4">
+            <i class="bi bi-house-door me-1"></i>Về trang chủ
+          </a>
+          <button type="button" onclick="history.back()" class="btn btn-outline-secondary rounded-3 px-4">
+            <i class="bi bi-arrow-left me-1"></i>Quay lại
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('../layouts/customer-footer') %>

@@ -1,6 +1,89 @@
-<!-- [TV3 - Nhóm 3] Giao diện Chi tiết chuyến xe (Lịch trình, Điểm đón/trả, Tiện ích) -->
 <%- include('../layouts/customer-header') %>
+
 <div class="container py-4">
-  <h2 class="h4 text-primary">Chi tiết chuyến xe & Lộ trình điểm dừng</h2>
+<% if (notFound) { %>
+  <div class="text-center py-5">
+    <h1 class="h4 fw-bold">Không tìm thấy chuyến xe</h1>
+    <p class="text-secondary">Chuyến này không tồn tại hoặc đã bị gỡ.</p>
+    <a href="/tim-chuyen" class="btn btn-brand">Tìm chuyến khác</a>
+  </div>
+<% } else { %>
+  <% const bookable = trip.status === 'active' && trip.available_seats > 0 && trip.is_upcoming; %>
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="/">Trang chủ</a></li>
+      <li class="breadcrumb-item"><a href="/tim-chuyen?origin=<%= encodeURIComponent(trip.origin_province) %>&dest=<%= encodeURIComponent(trip.destination_province) %>">Tìm chuyến</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><%= trip.route_name %></li>
+    </ol>
+  </nav>
+
+  <div class="row g-4">
+    <div class="col-12 col-lg-8">
+      <div class="bg-white rounded-3 shadow-sm p-4 mb-4">
+        <h1 class="h4 fw-bold"><%= trip.route_name %></h1>
+        <p class="mb-1"><i class="bi bi-calendar-event me-1"></i><%= fmtDate(trip.departure_time) %></p>
+        <p class="fs-5 mb-1"><%= fmtTime(trip.departure_time) %> <i class="bi bi-arrow-right small"></i> <%= fmtTime(trip.arrival_time) %></p>
+        <% if (trip.distance_km) { %><p class="small text-secondary mb-0">Quãng đường khoảng <%= trip.distance_km %> km</p><% } %>
+      </div>
+
+      <div class="bg-white rounded-3 shadow-sm p-4 mb-4">
+        <h2 class="h6 fw-bold mb-3">Thông tin xe</h2>
+        <dl class="row mb-0">
+          <dt class="col-5 col-sm-3">Loại xe</dt><dd class="col-7 col-sm-9"><%= trip.bus_type || 'Đang cập nhật' %></dd>
+          <dt class="col-5 col-sm-3">Biển số</dt><dd class="col-7 col-sm-9"><%= trip.license_plate || 'Đang cập nhật' %></dd>
+          <dt class="col-5 col-sm-3">Số ghế</dt><dd class="col-7 col-sm-9"><%= trip.total_seats || '-' %> (<%= trip.total_floors || 1 %> tầng)</dd>
+          <dt class="col-5 col-sm-3">Tiện ích</dt><dd class="col-7 col-sm-9 mb-0"><%= trip.amenities || 'Đang cập nhật' %></dd>
+        </dl>
+      </div>
+
+      <div class="bg-white rounded-3 shadow-sm p-4">
+        <h2 class="h6 fw-bold mb-3">Hành trình đón / trả khách</h2>
+        <div class="row g-4">
+          <div class="col-12 col-md-6">
+            <h3 class="small fw-bold text-success"><i class="bi bi-geo-alt me-1"></i>Điểm đón</h3>
+            <% if (pickups.length === 0) { %><p class="small text-secondary">Chưa có điểm đón.</p><% } %>
+            <ul class="list-unstyled border-start border-2 ps-3 mb-0">
+              <% pickups.forEach(function (s) { %>
+                <li class="mb-3">
+                  <div class="fw-semibold"><%= fmtStopTime(s.stop_time) %> · <%= s.station_name %></div>
+                  <div class="small text-secondary"><%= s.address || s.province %></div>
+                </li>
+              <% }) %>
+            </ul>
+          </div>
+          <div class="col-12 col-md-6">
+            <h3 class="small fw-bold text-danger"><i class="bi bi-flag me-1"></i>Điểm trả</h3>
+            <% if (dropoffs.length === 0) { %><p class="small text-secondary">Chưa có điểm trả.</p><% } %>
+            <ul class="list-unstyled border-start border-2 ps-3 mb-0">
+              <% dropoffs.forEach(function (s) { %>
+                <li class="mb-3">
+                  <div class="fw-semibold"><%= fmtStopTime(s.stop_time) %> · <%= s.station_name %></div>
+                  <div class="small text-secondary"><%= s.address || s.province %></div>
+                </li>
+              <% }) %>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="col-12 col-lg-4">
+      <div class="bg-white rounded-3 shadow-sm p-4 position-sticky" style="top: 90px">
+        <div class="text-secondary small">Giá vé mỗi ghế</div>
+        <div class="text-brand fw-bold fs-3 mb-1"><%= fmtMoney(trip.ticket_price) %></div>
+        <div class="mb-3">Còn <strong><%= trip.available_seats %></strong> ghế trống</div>
+        <% if (bookable) { %>
+          <a href="/dat-ve/<%= trip.id %>" class="btn btn-brand w-100 btn-lg">Tiếp tục chọn ghế và đặt vé</a>
+        <% } else { %>
+          <button class="btn btn-secondary w-100 btn-lg" disabled>
+            <%= trip.status !== 'active' ? 'Chuyến không còn mở bán' : (trip.available_seats <= 0 ? 'Đã hết ghế' : 'Chuyến đã khởi hành') %>
+          </button>
+        <% } %>
+        <p class="small text-secondary mt-3 mb-0">Ghế được giữ 10 phút sau khi bạn bấm tiếp tục. Hủy vé miễn phí trước giờ khởi hành 24 giờ.</p>
+      </div>
+    </aside>
+  </div>
+<% } %>
 </div>
+
 <%- include('../layouts/customer-footer') %>
