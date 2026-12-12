@@ -21,6 +21,7 @@ services:
       - ./db/01_init_schema.sql:/docker-entrypoint-initdb.d/01_init_schema.sql:ro
       - ./db/02_seed_data.sql:/docker-entrypoint-initdb.d/02_seed_data.sql:ro
       - ./db/kaggle_dataset/kaggle_seed.sql:/docker-entrypoint-initdb.d/03_kaggle_seed.sql:ro
+      - ./db/04_extended_seed_data.sql:/docker-entrypoint-initdb.d/04_extended_seed_data.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-bus_booking}"]
       interval: 5s

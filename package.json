@@ -5,7 +5,8 @@
   "main": "src/app.js",
   "scripts": {
     "start": "node src/app.js",
-    "dev": "nodemon src/app.js"
+    "dev": "nodemon src/app.js",
+    "db:reset": "node db/reset_and_seed.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
